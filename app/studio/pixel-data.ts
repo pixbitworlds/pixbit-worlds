@@ -2,6 +2,14 @@ export const sizes = [16, 32, 64, 128] as const;
 export type Size = (typeof sizes)[number];
 export type Pixels = number[];
 export type Point = { x: number; y: number };
+
+export function canvasPoint(
+  clientX: number, clientY: number, bounds: Pick<DOMRect, "left" | "top" | "width" | "height">, size: Size,
+): Point {
+  const cell = (offset: number, length: number) =>
+    Math.min(size - 1, Math.max(0, Math.floor(offset / length * size)));
+  return { x: cell(clientX - bounds.left, bounds.width), y: cell(clientY - bounds.top, bounds.height) };
+}
 export type History = { past: Pixels[]; current: Pixels; future: Pixels[] };
 export type Drafts = Record<Size, History>;
 

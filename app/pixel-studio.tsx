@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  blank, decodePng, draftPrefix, drawLine, flood, fromHex, history, loadDrafts, newDrafts,
+  blank, canvasPoint, decodePng, draftPrefix, drawLine, flood, fromHex, history, loadDrafts, newDrafts,
   paint, palette, readPixels, sizeKey, sizes, stamp, toHex,
   type Pixels, type Point, type Size,
 } from "./studio/pixel-data";
@@ -29,6 +29,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const studio = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const zoomAnchor = useRef<Point | null>(null);
   const upload = useRef<HTMLInputElement>(null);
   const importSequence = useRef(0);
   const panStart = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
@@ -83,6 +84,47 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }, [current, size]);
 
   useEffect(() => {
+    if (pro) return;
+    const section = studio.current?.closest("#studio");
+    const header = document.querySelector(".site-header");
+    if (!section || !header) return;
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let aligned = false;
+    const track = () => {
+      if (width !== window.innerWidth || height !== window.innerHeight) return;
+      aligned = Math.abs(section.getBoundingClientRect().top - header.getBoundingClientRect().bottom) < 3;
+    };
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      if (aligned && width >= 731) section.scrollIntoView({ block: "start", behavior: "instant" });
+      track();
+    };
+    track();
+    window.addEventListener("scroll", track, { passive: true });
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("scroll", track);
+      window.removeEventListener("resize", resize);
+    };
+  }, [pro]);
+
+  useLayoutEffect(() => {
+    const area = stage.current;
+    const image = canvas.current?.getBoundingClientRect();
+    const anchor = zoomAnchor.current;
+    if (!area || !image || !anchor) return;
+    zoomAnchor.current = null;
+    const viewport = area.getBoundingClientRect();
+    area.scrollBy(
+      image.left + image.width * anchor.x - viewport.left - area.clientWidth / 2,
+      image.top + image.height * anchor.y - viewport.top - area.clientHeight / 2,
+    );
+  }, [zoom]);
+
+  useEffect(() => {
     const host = studio.current;
     const update = () => {
       if (document.fullscreenElement === host) setFull(true);
@@ -128,9 +170,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   function point(event: PointerEvent<HTMLCanvasElement>): Point {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const cell = (offset: number, length: number) => Math.min(size - 1, Math.max(0, Math.floor(offset / length * size)));
-    return { x: cell(event.clientX - rect.left, rect.width), y: cell(event.clientY - rect.top, rect.height) };
+    return canvasPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect(), size);
   }
 
   function applySingle(cell: Point) {
@@ -244,7 +284,16 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   function zoomBy(amount: number) {
-    setZoom((old) => Math.max(.5, Math.min(3, old + amount)));
+    const next = Math.max(.5, Math.min(3, zoom + amount));
+    const area = stage.current;
+    const image = canvas.current?.getBoundingClientRect();
+    if (next === zoom || stroke.current || !area || !image) return;
+    const viewport = area.getBoundingClientRect();
+    zoomAnchor.current = {
+      x: (viewport.left + area.clientWidth / 2 - image.left) / image.width,
+      y: (viewport.top + area.clientHeight / 2 - image.top) / image.height,
+    };
+    setZoom(next);
   }
 
   return (
@@ -294,7 +343,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
           onLostPointerCapture={(event) => {
             if (panStart.current?.id === event.pointerId) panStart.current = null;
           }}>
-          <div className="canvas-frame" style={pro ? { "--zoom": zoom } as React.CSSProperties : undefined}>
+          <div className="canvas-frame" style={pro ? { "--zoom": zoom } as CSSProperties : undefined}>
             <canvas ref={canvas} width={size} height={size} tabIndex={0} aria-label="Pixel drawing canvas"
               aria-describedby="canvas-help" onPointerDown={begin} onPointerMove={move} onPointerUp={finish}
               onPointerCancel={finish} onLostPointerCapture={finish} onKeyDown={keyboard} onBlur={() => setCursor(null)} />
