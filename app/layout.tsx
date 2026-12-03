@@ -3,6 +3,7 @@ import "@fontsource/space-grotesk/400.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { officialLogo } from "./brand";
+import { SiteHeader } from "./site-header";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +15,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="bg-black font-sans text-white">{children}</body>
+      <body className="bg-black font-sans text-white" id="top">
+        <a className="skip-link" href="#main">Skip to content</a>
+        <SiteHeader />
+        {children}
+      </body>
     </html>
   );
 }
