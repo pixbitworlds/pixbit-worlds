@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bitcoin-orange: #f7931a;
+  --font-pixel: "Silkscreen", monospace;
+  --font-sans: "Space Grotesk", sans-serif;
+}
