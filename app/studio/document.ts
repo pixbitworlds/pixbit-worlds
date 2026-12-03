@@ -2,6 +2,7 @@ import { sizes, type Pixels, type Size } from "./pixel-data";
 
 export const documentSchema = 3;
 export const historyLimit = 40;
+export const layerLimit = 12;
 
 export type StudioLayer = {
   id: string;
@@ -46,7 +47,7 @@ export function validateDocument(value: unknown, size: Size): StudioDocument {
   const doc = value as StudioDocument | null;
   if (!doc || doc.id !== documentId(size) || !sizes.includes(doc.size) || doc.size !== size ||
     doc.schemaVersion !== documentSchema || !Number.isSafeInteger(doc.revision) || doc.revision < 0 ||
-    !Array.isArray(doc.layers) || doc.layers.length === 0 ||
+    !Array.isArray(doc.layers) || doc.layers.length === 0 || doc.layers.length > layerLimit ||
     !doc.layers.every((layer, index) => layer && typeof layer.id === "string" && !!layer.id &&
       typeof layer.name === "string" && layer.order === index && typeof layer.visible === "boolean" &&
       Array.isArray(layer.pixels) && layer.pixels.length === size * size &&

@@ -36,7 +36,7 @@ test("migrates V1 and V2 safely exactly once and retains both backups", async ({
   }, { v1, v2, blueHalf });
   await page.goto("/studio");
   await storage(page);
-  await expect(page.locator("canvas")).toHaveAttribute("width", "32");
+  await expect(page.getByLabel("Pixel drawing canvas")).toHaveAttribute("width", "32");
   const first = await documents(page);
   expect(first).toHaveLength(4);
   for (const doc of first) {
@@ -117,7 +117,7 @@ test("a stale tab and its later edits cannot overwrite the winning revision", as
   await storage(page);
   const winner = await documents(page);
   expect(winner.find((doc) => doc.size === 16)?.revision).toBe(1);
-  await stale.locator("canvas").click();
+  await stale.getByLabel("Pixel drawing canvas").click();
   await storage(stale, "unavailable");
   await expect(stale.getByRole("status")).toContainText("Another tab saved this canvas");
   await button(stale, "Undo").click();

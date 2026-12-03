@@ -8,7 +8,7 @@ const png = resolve("public/worlds/genesis-v02.png");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const selectSize = (page: Page, size: number) => page.getByLabel("Canvas size").selectOption(String(size));
 const saved = (page: Page) => expect(page.locator(".studio")).toHaveAttribute("data-storage", "saved");
-const canvas = (page: Page) => page.locator("canvas");
+const canvas = (page: Page) => page.getByLabel("Pixel drawing canvas");
 
 async function readPixels(page: Page) {
   return canvas(page).evaluate((element: HTMLCanvasElement) => {
@@ -155,7 +155,7 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1366, 768], [1440, 900
       await expect(page.locator(".site-header .brand img")).toHaveAttribute("src", logo);
       const inspect = () => page.evaluate(() => {
         const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-        const art = rect("canvas");
+        const art = rect('canvas[aria-label="Pixel drawing canvas"]');
         const header = rect(".site-header");
         const toolbar = rect(".studio-top");
         const status = rect(".studio-bottom");

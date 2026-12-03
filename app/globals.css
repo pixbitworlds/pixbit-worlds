@@ -281,3 +281,57 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
   .studio-settings, .color-control { margin-block: .25rem; }
   .color-control input { height: 29px; }
 }
+
+/* Keep auxiliary panels within the Drawing Desk's existing viewport budget. */
+.tool-panel { min-width: 0; }
+.panel-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin-bottom: .4rem; }
+.studio-pro .panel-switch button { min-height: 32px; padding: .2rem; }
+.studio-pro[data-panel]:where(:not([data-panel="Tools"])) .tool-panel,
+.studio-pro[data-panel]:where(:not([data-panel="Layers"])) .layer-panel,
+.studio-pro[data-panel]:where(:not([data-panel="Preview"])) .preview-panel { display: none; }
+.preview-panel { min-width: 0; min-height: 0; padding: .65rem; overflow: auto; }
+.preview-panel h3 { color: var(--muted); font-size: .92rem; margin: 0 0 .45rem; }
+.preview-panel canvas { display: block; width: min(100%, 160px); height: auto; aspect-ratio: 1; image-rendering: pixelated; border: 1px solid var(--line); background: conic-gradient(#23211e 25%,#191816 0 50%,#23211e 0 75%,#191816 0) 0 0/16px 16px; }
+.layer-heading { display: flex; align-items: baseline; justify-content: space-between; color: var(--muted); font-size: .78rem; }
+.layer-list { display: grid; gap: .2rem; max-height: 8.5rem; overflow: auto; padding: 2px; }
+.studio-pro .layer-list button { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: .3rem; text-align: left; }
+.layer-list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-list small { color: var(--muted); }
+.layer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem; margin-top: .4rem; }
+.studio-pro .layer-actions button { padding-inline: .3rem; }
+.layer-rename { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
+.layer-rename input { width: 100%; min-height: 32px; padding: .25rem; border: 1px solid #3b3630; background: #181715; }
+.active-layer-status { margin-inline-start: .5rem; color: var(--muted); }
+
+@media (min-width: 731px) {
+  .studio-pro .studio-stage { grid-column: 1; grid-row: 1; }
+  .studio-pro .studio-controls, .studio-pro .preview-panel { grid-column: 2; grid-row: 1; }
+  .studio-pro .preview-panel { margin-top: 3rem; pointer-events: none; }
+}
+
+@media (min-width: 1560px) and (min-height: 720px) {
+  .studio-pro .studio-body { grid-template-columns: 180px minmax(0, 1fr) 220px; }
+  .studio-pro .studio-stage { grid-column: 2; }
+  .studio-pro .studio-controls { grid-column: 3; }
+  .studio-pro .preview-panel { grid-column: 1; margin-top: 0; border-right: 1px solid var(--line); }
+  .studio-pro .panel-switch { display: none; }
+  .studio-pro[data-panel] .tool-panel,
+  .studio-pro[data-panel] .preview-panel,
+  .studio-pro[data-panel] .layer-panel { display: block; }
+  .studio-pro .layer-panel { margin-top: .8rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+}
+
+@media (max-width: 730px) {
+  .studio-pro .preview-panel { order: 2; border-top: 1px solid var(--line); }
+  .studio-pro .panel-switch button { min-height: 44px; }
+  .studio-pro .tool-panel > * + * { margin-top: .35rem; }
+}
+
+@media (min-width: 731px) and (max-height: 650px) {
+  .studio-pro .panel-switch { margin-bottom: .25rem; }
+  .studio-pro .panel-switch button { min-height: 26px; }
+  .studio-pro .studio-controls h3 { margin-bottom: .15rem; }
+  .studio-pro .studio-controls .tool-panel button, .studio-pro .studio-controls .tool-panel select { min-height: 27px; }
+  .studio-pro .studio-controls .tool-panel .swatch span { min-height: 16px; }
+  .studio-settings, .color-control { margin-block: .15rem; }
+}

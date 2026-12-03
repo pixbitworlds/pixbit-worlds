@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
   blank, canvasPoint, decodePng, drawLine, flood, fromHex,
   paint, palette, sizes, stamp, toHex,
@@ -9,6 +9,8 @@ import {
 import { Icon } from "./icons";
 import { activePixels } from "./studio/document";
 import { useStudioDrafts } from "./studio/use-studio-drafts";
+import { composite } from "./studio/layers";
+import { LayersPanel } from "./studio/layers-panel";
 
 const tools = [
   ["Pencil", "pencil"], ["Eraser", "eraser"], ["Fill", "fill"], ["Eyedropper", "dropper"],
@@ -25,21 +27,44 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState("");
   const [cursor, setCursor] = useState<Point | null>(null);
+  const [panel, setPanel] = useState<"Tools" | "Layers" | "Preview">("Tools");
+  const [drawing, setDrawing] = useState(false);
   const studio = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const preview = useRef<HTMLCanvasElement>(null);
+  const paintFrame = useRef<number | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const zoomAnchor = useRef<Point | null>(null);
   const upload = useRef<HTMLInputElement>(null);
   const importSequence = useRef(0);
   const panStart = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
-  const stroke = useRef<{ id: number; pixels: Pixels; last: Point; value: number; brush: number } | null>(null);
-  const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo } = useStudioDrafts(stroke);
-  const { past, future } = draft;
-  const current = activePixels(draft.current);
+  const stroke = useRef<{
+    id: number; pixels: Pixels; last: Point; value: number; brush: number; revision: number; allVisible: boolean;
+  } | null>(null);
+  const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo, applyLayer, eraseVisible } = useStudioDrafts(stroke);
+  const { current: doc, past, future } = draft;
+  const current = activePixels(doc);
+  const layer = doc.layers.find((item) => item.id === doc.activeLayerId)!;
+  const image = useMemo(() => composite(doc), [doc]);
+  const eraseAllVisible = !pro && tool === "Eraser";
+  const canClear = pro
+    ? layer.visible && current.some(Boolean)
+    : doc.layers.some((item) => item.visible && item.pixels.some(Boolean));
 
   useEffect(() => {
-    if (canvas.current) paint(canvas.current, current, size);
-  }, [current, size]);
+    if (canvas.current) paint(canvas.current, image, size);
+    const thumbnail = preview.current;
+    const showThumbnail = () => {
+      if (thumbnail?.offsetWidth && !stroke.current) paint(thumbnail, image, size);
+    };
+    const observer = thumbnail && new ResizeObserver(showThumbnail);
+    if (thumbnail) observer?.observe(thumbnail);
+    return () => {
+      observer?.disconnect();
+      if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
+      paintFrame.current = null;
+    };
+  }, [image, size]);
 
   useEffect(() => {
     if (pro) return;
@@ -103,9 +128,23 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     return canvasPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect(), size);
   }
 
+  function renderStroke() {
+    if (paintFrame.current !== null) return;
+    paintFrame.current = requestAnimationFrame(() => {
+      paintFrame.current = null;
+      if (!stroke.current) return;
+      const active = stroke.current;
+      const pixels = active.allVisible
+        ? image.map((pixel, index) => active.pixels[index] ? 0 : pixel)
+        : composite(doc, active.pixels);
+      if (canvas.current) paint(canvas.current, pixels, size);
+      if (preview.current?.offsetWidth) paint(preview.current, pixels, size);
+    });
+  }
+
   function applySingle(cell: Point) {
     if (tool === "Eyedropper") {
-      const sampled = current[cell.y * size + cell.x];
+      const sampled = image[cell.y * size + cell.x];
       if (sampled) {
         setColor(sampled);
         setTool("Pencil");
@@ -113,6 +152,13 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       } else setNotice("This pixel is transparent.");
       return;
     }
+    if (eraseAllVisible) {
+      const mask = blank(size);
+      stamp(mask, size, cell.x, cell.y, 1, brush);
+      eraseVisible(mask, size, doc.revision);
+      return;
+    }
+    if (!layer.visible) return;
     if (tool === "Fill") {
       commit(flood(current, size, cell, color));
       return;
@@ -127,12 +173,14 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     const cell = point(event);
     setCursor(null);
     if (tool === "Fill" || tool === "Eyedropper") { applySingle(cell); return; }
+    if (!layer.visible && !eraseAllVisible) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const pixels = current.slice();
-    const value = tool === "Eraser" ? 0 : color;
-    stroke.current = { id: event.pointerId, pixels, last: cell, value, brush };
+    const pixels = eraseAllVisible ? blank(size) : current.slice();
+    const value = eraseAllVisible ? 1 : tool === "Eraser" ? 0 : color;
+    stroke.current = { id: event.pointerId, pixels, last: cell, value, brush, revision: doc.revision, allVisible: eraseAllVisible };
+    setDrawing(true);
     stamp(pixels, size, cell.x, cell.y, value, brush);
-    paint(event.currentTarget, pixels, size);
+    renderStroke();
   }
 
   function move(event: PointerEvent<HTMLCanvasElement>) {
@@ -142,7 +190,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     if (cell.x === active.last.x && cell.y === active.last.y) return;
     drawLine(active.pixels, size, active.last, cell, active.value, active.brush);
     active.last = cell;
-    paint(event.currentTarget, active.pixels, size);
+    renderStroke();
   }
 
   function finish(event: PointerEvent<HTMLCanvasElement>) {
@@ -150,7 +198,9 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     if (!active || active.id !== event.pointerId) return;
     if (event.type === "pointerup") move(event);
     stroke.current = null;
-    commit(active.pixels);
+    setDrawing(false);
+    if (active.allVisible) eraseVisible(active.pixels, size, active.revision);
+    else commit(active.pixels, size, active.revision);
   }
 
   function keyboard(event: KeyboardEvent<HTMLCanvasElement>) {
@@ -176,6 +226,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   async function importPng(file: File) {
+    if (!layer.visible || stroke.current) return;
     const sequence = ++importSequence.current;
     try {
       const pixels = await decodePng(file, size);
@@ -194,7 +245,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   function exportPng() {
     const output = document.createElement("canvas");
     output.width = output.height = size;
-    paint(output, current, size);
+    paint(output, image, size);
     output.toBlob((blob) => {
       if (!blob) { setNotice("PNG export failed."); return; }
       const url = URL.createObjectURL(blob);
@@ -230,7 +281,8 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   return (
-    <div className={`studio${pro ? " studio-pro" : ""}${full ? " studio-full" : ""}`} ref={studio} data-storage={storageState}>
+    <div className={`studio${pro ? " studio-pro" : ""}${full ? " studio-full" : ""}`} ref={studio}
+      translate="no" data-storage={storageState} data-panel={pro ? panel : undefined}>
       <div className="studio-top">
         <strong><Icon name="grid" /> DRAWING DESK</strong>
         <div className="studio-group" role="group" aria-label="Canvas actions">
@@ -242,10 +294,12 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
             {sizes.map((size) => <option key={size} value={size}>{size} × {size}</option>)}
           </select>
           <button type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>Grid</button>
-          <button type="button" disabled={!past.length} onClick={undo}>Undo</button>
-          <button type="button" disabled={!future.length} onClick={redo}>Redo</button>
-          <button type="button" disabled={!ready || !current.some(Boolean)} onClick={() => {
-            if (!stroke.current) commit(blank(size));
+          <button type="button" disabled={drawing || !past.length} onClick={undo}>Undo</button>
+          <button type="button" disabled={drawing || !future.length} onClick={redo}>Redo</button>
+          <button type="button" disabled={!ready || drawing || !canClear} onClick={() => {
+            if (stroke.current) return;
+            if (pro) commit(blank(size), size, doc.revision);
+            else eraseVisible(undefined, size, doc.revision);
           }}>Clear</button>
           {pro && <>
             <input aria-label="Import PNG file" hidden ref={upload} type="file" accept=".png,image/png" onChange={(event) => {
@@ -253,13 +307,17 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
               event.target.value = "";
               if (file) void importPng(file);
             }} />
-            <button type="button" disabled={!ready} onClick={() => upload.current?.click()}>Import PNG</button>
+            <button type="button" disabled={!ready || drawing || !layer.visible} onClick={() => upload.current?.click()}>Import PNG</button>
           </>}
           <button type="button" className="export" disabled={!ready} onClick={exportPng}>Export PNG</button>
           {pro && <button type="button" aria-pressed={full} onClick={toggleFull}>{full ? "Exit fullscreen" : "Fullscreen"}</button>}
         </div>
       </div>
       <div className="studio-body">
+        {pro && <section className="preview-panel" aria-label="Live Preview">
+          <h3>Live Preview</h3>
+          <canvas ref={preview} aria-label="Composite preview" width={size} height={size} />
+        </section>}
         <div className={`studio-stage${pan ? " pan-mode" : ""}`} ref={stage}
           onPointerDown={(event) => {
             if (!pan || event.pointerType !== "mouse" || event.button !== 0) return;
@@ -288,6 +346,11 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
           </div>
         </div>
         <div className="studio-controls">
+          {pro && <div className="studio-group panel-switch" role="group" aria-label="Studio panels">
+            {(["Tools", "Layers", "Preview"] as const).map((item) =>
+              <button key={item} type="button" aria-pressed={panel === item} onClick={() => setPanel(item)}>{item}</button>)}
+          </div>}
+          <div className="tool-panel">
           <h3>Tools</h3>
           <div className="studio-group tool-group" role="group" aria-label="Drawing tools">
             {(pro ? tools : tools.slice(0, 3)).map(([item, icon]) => <button key={item} type="button" aria-pressed={tool === item}
@@ -321,12 +384,19 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
               <button type="button" aria-pressed={pan} onClick={() => setPan(!pan)}>Pan</button>
             </div>
           </>}
+          </div>
+          {pro && <LayersPanel key={doc.id} doc={doc} disabled={!ready || drawing} apply={applyLayer} />}
         </div>
       </div>
       <div className="studio-bottom">
         <span id="canvas-help">Draw with touch or mouse. Use arrow keys and Space on the canvas.</span>
         <span className="storage-status" />
-        <span role="status">{storageNotice || notice}</span>
+        <span role="status">
+          <span>{storageNotice || (!layer.visible && !eraseAllVisible ? `${layer.name} is hidden. Show it in Studio Pro to edit.` : notice)}</span>
+          {!pro && ready && (layer.visible || eraseAllVisible) && <small className="active-layer-status">
+            {eraseAllVisible ? "Erasing: visible layers" : `Editing: ${layer.name}`}
+          </small>}
+        </span>
       </div>
     </div>
   );

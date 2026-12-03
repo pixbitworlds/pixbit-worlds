@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  commitPixels, makeDocument, openHistory, redoDocument, undoDocument,
+  commitContent, commitPixels, makeDocument, openHistory, redoDocument, undoDocument,
   type DocumentHistory,
 } from "./document";
 import { changesChannel, documentWriter, DraftConflict, localChanges, openStudio, readDocument, saveSelectedSize } from "./document-store";
 import { loadDrafts, newDrafts, sizes, type Pixels, type Size } from "./pixel-data";
+import { eraseVisiblePixels, updateLayers, type LayerAction } from "./layers";
 
 type Drafts = Record<Size, DocumentHistory>;
 type StorageState = "preparing" | "saving" | "saved" | "unavailable";
@@ -132,6 +133,18 @@ export function useStudioDrafts(gesture: { readonly current: unknown }) {
     changeSize,
     commit: (pixels: Pixels, dimension = size, expectedRevision?: number) =>
       change(dimension, (draft) => commitPixels(draft, pixels), expectedRevision),
+    eraseVisible: (mask: Pixels | undefined, dimension: Size, expectedRevision: number) =>
+      change(dimension, (draft) => {
+        const next = eraseVisiblePixels(draft.current, mask);
+        return next ? commitContent(draft, next) : draft;
+      }, expectedRevision),
+    applyLayer: (action: LayerAction) => {
+      if (gesture.current) return;
+      change(size, (draft) => {
+        const next = updateLayers(draft.current, action);
+        return next ? commitContent(draft, next) : draft;
+      });
+    },
     undo: () => { if (!gesture.current) change(size, undoDocument); },
     redo: () => { if (!gesture.current) change(size, redoDocument); },
   };
