@@ -2,11 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  blank, canvasPoint, decodePng, draftPrefix, drawLine, flood, fromHex, history, loadDrafts, newDrafts,
-  paint, palette, readPixels, sizeKey, sizes, stamp, toHex,
+  blank, canvasPoint, decodePng, drawLine, flood, fromHex,
+  paint, palette, sizes, stamp, toHex,
   type Pixels, type Point, type Size,
 } from "./studio/pixel-data";
 import { Icon } from "./icons";
+import { activePixels } from "./studio/document";
+import { useStudioDrafts } from "./studio/use-studio-drafts";
 
 const tools = [
   ["Pencil", "pencil"], ["Eraser", "eraser"], ["Fill", "fill"], ["Eyedropper", "dropper"],
@@ -14,15 +16,12 @@ const tools = [
 type Tool = (typeof tools)[number][0];
 
 export default function PixelStudio({ pro = false }: { pro?: boolean }) {
-  const [drafts, setDrafts] = useState(newDrafts);
-  const [size, setSize] = useState<Size>(16);
   const [tool, setTool] = useState<Tool>("Pencil");
   const [color, setColor] = useState(fromHex("#F7931A"));
   const [brush, setBrush] = useState(1);
   const [zoom, setZoom] = useState(1);
   const [grid, setGrid] = useState(true);
   const [pan, setPan] = useState(false);
-  const [ready, setReady] = useState(false);
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState("");
   const [cursor, setCursor] = useState<Point | null>(null);
@@ -33,51 +32,10 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const upload = useRef<HTMLInputElement>(null);
   const importSequence = useRef(0);
   const panStart = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
-  const saved = useRef<Partial<Record<Size, Pixels>>>({});
   const stroke = useRef<{ id: number; pixels: Pixels; last: Point; value: number; brush: number } | null>(null);
-  const { current, past, future } = drafts[size];
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      try {
-        const loaded = loadDrafts(localStorage);
-        for (const dimension of sizes) saved.current[dimension] = loaded.drafts[dimension].current;
-        setDrafts(loaded.drafts);
-        setSize(loaded.size);
-        studio.current?.setAttribute("data-storage", "saved");
-      } catch {
-        studio.current?.setAttribute("data-storage", "unavailable");
-      }
-      setReady(true);
-    });
-    function sync(event: StorageEvent) {
-      if (!event.key?.startsWith(draftPrefix) || stroke.current) return;
-      const dimension = Number(event.key.slice(draftPrefix.length)) as Size;
-      if (!sizes.includes(dimension)) return;
-      const pixels = readPixels(event.newValue, dimension);
-      if (!pixels) return;
-      saved.current[dimension] = pixels;
-      setDrafts((old) => ({ ...old, [dimension]: history(pixels) }));
-    }
-    window.addEventListener("storage", sync);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("storage", sync); };
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      localStorage.setItem(sizeKey, String(size));
-      for (const dimension of sizes) {
-        const pixels = drafts[dimension].current;
-        if (saved.current[dimension] === pixels) continue;
-        localStorage.setItem(draftPrefix + dimension, JSON.stringify(pixels));
-        saved.current[dimension] = pixels;
-      }
-      studio.current?.setAttribute("data-storage", "saved");
-    } catch {
-      studio.current?.setAttribute("data-storage", "unavailable");
-    }
-  }, [drafts, size, ready]);
+  const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo } = useStudioDrafts(stroke);
+  const { past, future } = draft;
+  const current = activePixels(draft.current);
 
   useEffect(() => {
     if (canvas.current) paint(canvas.current, current, size);
@@ -140,34 +98,6 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       document.removeEventListener("keydown", escape);
     };
   }, []);
-
-  function commit(pixels: Pixels, dimension = size) {
-    setDrafts((old) => {
-      const draft = old[dimension];
-      if (pixels.every((pixel, index) => pixel === draft.current[index])) return old;
-      return { ...old, [dimension]: { current: pixels, past: [...draft.past.slice(-39), draft.current], future: [] } };
-    });
-  }
-
-  function undo() {
-    if (stroke.current) return;
-    setDrafts((old) => {
-      const draft = old[size];
-      const previous = draft.past.at(-1);
-      if (!previous) return old;
-      return { ...old, [size]: { current: previous, past: draft.past.slice(0, -1), future: [draft.current, ...draft.future] } };
-    });
-  }
-
-  function redo() {
-    if (stroke.current) return;
-    setDrafts((old) => {
-      const draft = old[size];
-      const next = draft.future[0];
-      if (!next) return old;
-      return { ...old, [size]: { current: next, past: [...draft.past, draft.current], future: draft.future.slice(1) } };
-    });
-  }
 
   function point(event: PointerEvent<HTMLCanvasElement>): Point {
     return canvasPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect(), size);
@@ -251,7 +181,10 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       const pixels = await decodePng(file, size);
       if (sequence !== importSequence.current) return;
       if (stroke.current) { setNotice("Finish drawing before importing."); return; }
-      commit(pixels, size);
+      if (!commit(pixels, size, draft.current.revision)) {
+        setNotice("This canvas changed during import. Choose the PNG again.");
+        return;
+      }
       setNotice(`PNG imported into the ${size} × ${size} canvas. Undo restores the previous draft.`);
     } catch {
       if (sequence === importSequence.current) setNotice("Could not import the image. Choose a valid PNG file.");
@@ -297,14 +230,14 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   return (
-    <div className={`studio${pro ? " studio-pro" : ""}${full ? " studio-full" : ""}`} ref={studio}>
+    <div className={`studio${pro ? " studio-pro" : ""}${full ? " studio-full" : ""}`} ref={studio} data-storage={storageState}>
       <div className="studio-top">
         <strong><Icon name="grid" /> DRAWING DESK</strong>
         <div className="studio-group" role="group" aria-label="Canvas actions">
           <select aria-label="Canvas size" value={size} disabled={!ready} onChange={(event) => {
             if (stroke.current) return;
             setCursor(null);
-            setSize(Number(event.target.value) as Size);
+            changeSize(Number(event.target.value) as Size);
           }}>
             {sizes.map((size) => <option key={size} value={size}>{size} × {size}</option>)}
           </select>
@@ -393,7 +326,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       <div className="studio-bottom">
         <span id="canvas-help">Draw with touch or mouse. Use arrow keys and Space on the canvas.</span>
         <span className="storage-status" />
-        <span role="status">{notice}</span>
+        <span role="status">{storageNotice || notice}</span>
       </div>
     </div>
   );

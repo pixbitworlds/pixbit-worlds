@@ -130,6 +130,7 @@ h3 { font-size: 1.3rem; margin-block: .2rem .35rem; }
 }
 .canvas-cursor { position: absolute; pointer-events: none; outline: 2px solid #fff; outline-offset: -1px; }
 .storage-status::after { content: "Preparing draft"; }
+.studio[data-storage="saving"] .storage-status::after { content: "Saving draft"; }
 .studio[data-storage="saved"] .storage-status::after { content: "Saved on this device"; }
 .studio[data-storage="unavailable"] .storage-status::after { content: "Local storage unavailable"; }
 .storage-status { margin-inline-start: .5rem; }

@@ -10,8 +10,7 @@ export function canvasPoint(
     Math.min(size - 1, Math.max(0, Math.floor(offset / length * size)));
   return { x: cell(clientX - bounds.left, bounds.width), y: cell(clientY - bounds.top, bounds.height) };
 }
-export type History = { past: Pixels[]; current: Pixels; future: Pixels[] };
-export type Drafts = Record<Size, History>;
+type LegacyDrafts = Record<Size, Pixels>;
 
 export const palette = [
   ["Bitcoin orange", "#F7931A"], ["Gold", "#FFD073"], ["Ivory", "#FFF0C9"], ["White", "#FFFFFF"],
@@ -24,10 +23,6 @@ export const sizeKey = draftPrefix + "size";
 
 export function blank(size: Size): Pixels {
   return Array<number>(size * size).fill(0);
-}
-
-export function history(current: Pixels): History {
-  return { current, past: [], future: [] };
 }
 
 export function pack(red: number, green: number, blue: number, alpha = 255): number {
@@ -57,8 +52,8 @@ function legacyColor(value: number): number {
   return value ? fromHex(palette[value - 1][1]) : 0;
 }
 
-export function newDrafts(): Drafts {
-  return { 16: history(sample()), 32: history(blank(32)), 64: history(blank(64)), 128: history(blank(128)) };
+export function newDrafts(): LegacyDrafts {
+  return { 16: sample(), 32: blank(32), 64: blank(64), 128: blank(128) };
 }
 
 function parseJSON(raw: string | null): unknown {
@@ -71,16 +66,16 @@ export function readPixels(raw: string | null, size: Size): Pixels | undefined {
       value.every((n) => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)) return value;
 }
 
-export function loadDrafts(storage: Storage): { drafts: Drafts; size: Size } {
+export function loadDrafts(storage: Storage): { drafts: LegacyDrafts; size: Size } {
   const drafts = newDrafts();
   const legacy = parseJSON(storage.getItem(legacyKey)) as { size?: Size; pixels?: Partial<Record<Size, unknown>> } | null;
   for (const size of sizes) {
     const saved = readPixels(storage.getItem(draftPrefix + size), size);
     const old = legacy?.pixels?.[size];
-    if (saved) drafts[size] = history(saved);
+    if (saved) drafts[size] = saved;
     else if (Array.isArray(old) && old.length === size * size &&
       old.every((n) => Number.isInteger(n) && n >= 0 && n <= palette.length)) {
-      drafts[size] = history(old.map(legacyColor));
+      drafts[size] = old.map(legacyColor);
     }
   }
   const lastSize = Number(storage.getItem(sizeKey) ?? legacy?.size) as Size;
