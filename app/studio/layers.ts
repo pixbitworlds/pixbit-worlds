@@ -67,7 +67,14 @@ export function composite(doc: StudioDocument, activePixels?: Pixels): Pixels {
   if (sources.length === 1) return sources[0];
 
   const result = blank(doc.size);
+  const top = sources.at(-1);
+  if (!top) return result;
   for (let index = 0; index < result.length; index++) {
+    const topPixel = top[index];
+    if ((topPixel & 255) === 255) {
+      result[index] = topPixel;
+      continue;
+    }
     let red = 0, green = 0, blue = 0, alpha = 0;
     for (let layer = sources.length - 1; layer >= 0 && alpha < 1; layer--) {
       const pixel = sources[layer][index];

@@ -129,10 +129,6 @@ h3 { font-size: 1.3rem; margin-block: .2rem .35rem; }
   .button, .cards article { transition: none; }
 }
 .canvas-cursor { position: absolute; pointer-events: none; outline: 2px solid #fff; outline-offset: -1px; }
-.storage-status::after { content: "Preparing draft"; }
-.studio[data-storage="saving"] .storage-status::after { content: "Saving draft"; }
-.studio[data-storage="saved"] .storage-status::after { content: "Saved on this device"; }
-.studio[data-storage="unavailable"] .storage-status::after { content: "Local storage unavailable"; }
 .storage-status { margin-inline-start: .5rem; }
 
 /* V0.2 site and workspace */
@@ -176,7 +172,7 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
 .studio-pro .studio-controls .swatch { min-height: 37px; }
 .studio-pro .studio-controls .swatch span { min-height: 26px; }
 .studio-pro .tool-group button { padding-inline: .35rem; }
-.studio-pro .pan-mode, .studio-pro .pan-mode canvas { touch-action: pan-x pan-y; cursor: grab; }
+.studio-pro .pan-mode, .studio-pro .pan-mode canvas { touch-action: none; cursor: grab; }
 .studio-pro .tool-group { display: grid; grid-template-columns: 1fr 1fr; }
 .tool-group button { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
 .tool-group button svg { width: 16px; height: 16px; flex: none; }
@@ -375,4 +371,27 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
 
 @media (min-width: 1560px) and (min-height: 720px) {
   .draw-disclosures summary { font-size: .75rem; white-space: nowrap; }
+}
+
+.studio-title { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; min-width: 0; }
+.shortcut-help { position: relative; color: var(--accent); font-size: .76rem; }
+.shortcut-help summary { cursor: pointer; }
+.shortcut-guide {
+  position: absolute;
+  z-index: 6;
+  inset: 100% auto auto 0;
+  width: min(18rem, calc(100vw - 2rem));
+  max-height: 55vh;
+  overflow: auto;
+  background: #151515;
+  color: #fff;
+  border: 1px solid var(--line);
+  padding: .65rem;
+}
+.shortcut-guide dl { margin: .5rem 0 0; }
+.shortcut-guide dl div { display: flex; justify-content: space-between; gap: .5rem; padding: .2rem 0; }
+.shortcut-guide dd { margin: 0; text-align: right; }
+@media (max-width: 730px) {
+  .shortcut-guide { position: static; }
+  .studio-pro .studio-group button, .studio-pro .studio-group select { min-height: 44px; }
 }

@@ -27,6 +27,14 @@ const transforms = [
 ] as const;
 
 type Tool = (typeof tools)[number][0] | ShapeTool | "Selection" | "Move";
+const toolKeys = {
+  b: "Pencil", e: "Eraser", g: "Fill", l: "Line", r: "Rectangle", c: "Circle", m: "Selection", v: "Move",
+} as const satisfies Record<string, Tool>;
+const toolTitles = Object.fromEntries(Object.entries(toolKeys).map(([key, tool]) => [tool, `${tool} (${key.toUpperCase()})`]));
+const brushWidths = [1, 2, 3, 4, 6, 8];
+const storageLabels = {
+  preparing: "Preparing draft", saving: "Saving draft", saved: "Saved on this device", unavailable: "Draft not saved",
+};
 type Stroke = {
   id: number | "keyboard"; pixels: Pixels; last: Point; value: number; brush: number;
   revision: number; allVisible: boolean; mirror: MirrorMode; shape?: ShapeTool; origin: Point;
@@ -73,6 +81,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const [drawing, setDrawing] = useState(false);
   const studio = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const shortcutHelp = useRef<HTMLDetailsElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const paintFrame = useRef<number | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -292,7 +301,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     const active = stroke.current;
     if (!active || active.id !== event.pointerId) return;
     if (event.type === "pointerup") move(event);
-    endStroke(active, !!active.shape && event.type !== "pointerup");
+    endStroke(active, event.type !== "pointerup" && (pro || !!active.shape));
   }
 
   function keyboard(event: KeyboardEvent<HTMLCanvasElement>) {
@@ -309,7 +318,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       }
     }
     const active = stroke.current;
-    if (active && event.key === "Escape" && active.shape) {
+    if (!pro && active && event.key === "Escape" && active.shape) {
       event.preventDefault();
       event.stopPropagation();
       endStroke(active, true);
@@ -322,7 +331,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
     };
     const direction = directions[event.key];
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+    if (!pro && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (!active) { if (event.shiftKey) redo(); else undo(); }
     } else if (direction) {
@@ -396,35 +405,79 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     setZoom(next);
   }
 
+  function studioKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || !(event.target instanceof Element) ||
+        event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+    const key = event.key.toLowerCase();
+    if (key === "escape") {
+      const active = stroke.current;
+      const id = regionGesture.current?.id ?? active?.id;
+      const canceled = region.cancel();
+      if (active) endStroke(active, true);
+      if (typeof id === "number" && canvas.current?.hasPointerCapture(id)) canvas.current.releasePointerCapture(id);
+      if (active || canceled) event.preventDefault();
+      else if (shortcutHelp.current?.open) {
+        shortcutHelp.current.open = false;
+        shortcutHelp.current.querySelector("summary")?.focus();
+        event.preventDefault();
+      }
+      return;
+    }
+    if (!ready || locked || activeGesture.current || event.altKey) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (key === "z" || (key === "y" && event.ctrlKey && !event.shiftKey)) {
+        if (key === "y" || event.shiftKey) redo(); else undo();
+      } else if (!event.shiftKey && key === "v" && region.canPaste) {
+        region.paste();
+        setTool("Move");
+        setPan(false);
+      } else if (!event.shiftKey && (key === "c" || key === "x") && region.selection && layer.visible) {
+        if (key === "c" && window.getSelection()?.toString()) return;
+        region.copy(key === "x");
+      } else if (!event.shiftKey && key === "a" && layer.visible) {
+        region.selectAll();
+        setTool("Selection");
+        setPan(false);
+      } else if (!event.shiftKey && key === "d" && region.selection) region.reset();
+      else return;
+    } else if (key === "delete" && region.selection && layer.visible) region.remove();
+    else if (key === "h" && !event.repeat && !event.shiftKey) setPan((value) => !value);
+    else if (key === "+" || key === "=" || key === "-" || key === "−") zoomBy(key === "+" || key === "=" ? .25 : -.25);
+    else if (key === "[" || key === "]") {
+      setBrush(brushWidths[Math.min(brushWidths.length - 1, Math.max(0, brushWidths.indexOf(brush) + (key === "]" ? 1 : -1)))]);
+    } else if (!event.shiftKey && Object.hasOwn(toolKeys, key)) {
+      const next = toolKeys[key as keyof typeof toolKeys];
+      if (next === "Move" && (!region.selection || !layer.visible)) return;
+      setTool(next);
+      setPan(false);
+    } else return;
+    event.preventDefault();
+  }
+
   return (
     <div className={`studio${pro ? " studio-pro" : ""}${full ? " studio-full" : ""}`} ref={studio}
-      onKeyDown={pro ? (event) => {
-        if (event.target instanceof HTMLElement &&
-          event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-        if (event.key === "Escape" && region.cancel()) {
-          event.preventDefault();
-          return;
-        }
-        if (!ready || locked) return;
-        const key = event.key.toLowerCase();
-        if (!event.altKey && !event.shiftKey && (event.ctrlKey || event.metaKey)) {
-          if (key === "v" && region.canPaste) {
-            event.preventDefault();
-            region.paste();
-            setTool("Move");
-            setPan(false);
-          } else if ((key === "c" || key === "x") && region.selection && layer.visible) {
-            event.preventDefault();
-            region.copy(key === "x");
-          }
-        } else if (key === "delete" && !event.altKey && region.selection && layer.visible) {
-          event.preventDefault();
-          region.remove();
-        }
-      } : undefined}
+      onKeyDown={pro ? studioKeyboard : undefined}
       translate="no" data-storage={storageState} data-panel={pro ? panel : undefined}>
       <div className="studio-top">
-        <strong><Icon name="grid" /> DRAWING DESK</strong>
+        <div className="studio-title">
+          <strong><Icon name="grid" /> DRAWING DESK</strong>
+          {pro && <details className="shortcut-help" ref={shortcutHelp}>
+            <summary title="Keyboard shortcuts and canvas controls">Keyboard shortcuts</summary>
+            <div className="shortcut-guide">
+              <p>With focus inside Studio Pro, use Ctrl on Windows or Cmd on macOS.</p>
+              <dl>
+                {Object.entries(toolKeys).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{key.toUpperCase()}</dd></div>)}
+                <div><dt>Pan</dt><dd>H</dd></div>
+                <div><dt>Undo / Redo</dt><dd>Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z or Ctrl+Y</dd></div>
+                <div><dt>Copy / Cut / Paste</dt><dd>Ctrl/Cmd+C / X / V</dd></div>
+                <div><dt>Select All / Deselect</dt><dd>Ctrl/Cmd+A / D</dd></div>
+                <div><dt>Delete selection / Cancel</dt><dd>Delete / Esc</dd></div>
+                <div><dt>Zoom / Brush size</dt><dd>+ or − / [ or ]</dd></div>
+                <div><dt>Move canvas cursor / Draw</dt><dd>Arrow keys / Space</dd></div>
+              </dl>
+            </div>
+          </details>}
+        </div>
         <div className="studio-group" role="group" aria-label="Canvas actions">
           <select aria-label="Canvas size" value={size} disabled={!ready || (pro && locked)} onChange={(event) => {
             if (activeGesture.current) return;
@@ -435,8 +488,8 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
             {sizes.map((size) => <option key={size} value={size}>{size} × {size}</option>)}
           </select>
           <button type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>Grid</button>
-          <CanvasAction type="button" disabled={locked || !past.length} onClick={undo}>Undo</CanvasAction>
-          <CanvasAction type="button" disabled={locked || !future.length} onClick={redo}>Redo</CanvasAction>
+          <CanvasAction type="button" title={pro ? "Undo (Ctrl/Cmd+Z)" : undefined} disabled={locked || !past.length} onClick={undo}>Undo</CanvasAction>
+          <CanvasAction type="button" title={pro ? "Redo (Ctrl/Cmd+Shift+Z or Ctrl+Y)" : undefined} disabled={locked || !future.length} onClick={redo}>Redo</CanvasAction>
           <button type="button" disabled={!ready || locked || !canClear} onClick={() => {
             if (stroke.current) return;
             if (pro) commit(blank(size), size, doc.revision);
@@ -461,7 +514,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
         </section>}
         <div className={`studio-stage${pan ? " pan-mode" : ""}`} ref={stage}
           onPointerDown={(event) => {
-            if (!pan || event.pointerType !== "mouse" || event.button !== 0) return;
+            if (!pan || panStart.current || event.button !== 0) return;
             const target = event.currentTarget;
             target.setPointerCapture(event.pointerId);
             panStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
@@ -504,13 +557,14 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
           <div className="tool-panel">
           <h3>Tools</h3>
           <div className="studio-group tool-group" role="group" aria-label="Drawing tools">
-            {(pro ? tools : tools.slice(0, 3)).map(([item, icon]) => <button key={item} type="button" aria-pressed={tool === item} disabled={pro && locked}
-              onClick={() => { setTool(item); setPan(false); }}><Icon name={icon} /> {item}</button>)}
+            {(pro ? tools : tools.slice(0, 3)).map(([item, icon]) => <CanvasAction key={item} type="button" aria-pressed={tool === item}
+              title={pro ? toolTitles[item] : undefined} disabled={pro && locked}
+              onClick={() => { setTool(item); setPan(false); }}><Icon name={icon} /> {item}</CanvasAction>)}
           </div>
           {pro && <div className="studio-settings">
             <label htmlFor="brush-size">Brush size</label>
-            <select id="brush-size" value={brush} onChange={(event) => setBrush(Number(event.target.value))}>
-              {[1, 2, 3, 4, 6, 8].map((width) => <option key={width} value={width}>{width} px</option>)}
+            <select id="brush-size" title="Brush size ([ or ])" value={brush} onChange={(event) => setBrush(Number(event.target.value))}>
+              {brushWidths.map((width) => <option key={width} value={width}>{width} px</option>)}
             </select>
           </div>}
           <h3>Palette</h3>
@@ -529,18 +583,18 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
               }} />
             </label>
             <div className="studio-group zoom-controls" role="group" aria-label="Zoom controls">
-              <button type="button" aria-label="Zoom out" disabled={zoom === .5} onClick={() => zoomBy(-.25)}>−</button>
+              <TouchButton type="button" aria-label="Zoom out" title="Zoom out (−)" disabled={zoom === .5} onClick={() => zoomBy(-.25)}>−</TouchButton>
               <button type="button" aria-label="Reset zoom" onClick={() => { setZoom(1); stage.current?.scrollTo(0, 0); }}>{Math.round(zoom * 100)}%</button>
-              <button type="button" aria-label="Zoom in" disabled={zoom === 3} onClick={() => zoomBy(.25)}>+</button>
-              <button type="button" aria-pressed={pan} disabled={locked} onClick={() => setPan(!pan)}>Pan</button>
+              <TouchButton type="button" aria-label="Zoom in" title="Zoom in (+)" disabled={zoom === 3} onClick={() => zoomBy(.25)}>+</TouchButton>
+              <TouchButton type="button" aria-pressed={pan} title="Pan (H)" disabled={locked} onClick={() => setPan(!pan)}>Pan</TouchButton>
             </div>
           </>}
           </div>
           {pro && <section className="advanced-drawing" aria-label="Advanced drawing">
             <h3>Shapes</h3>
             <div className="studio-group" role="group" aria-label="Shape tools">
-              {shapeTools.map((shape) => <button key={shape} type="button" disabled={locked} aria-pressed={tool === shape}
-                onClick={() => { setTool(shape); setPan(false); }}>{shape}</button>)}
+              {shapeTools.map((shape) => <TouchButton key={shape} type="button" title={toolTitles[shape]} disabled={locked} aria-pressed={tool === shape}
+                onClick={() => { setTool(shape); setPan(false); }}>{shape}</TouchButton>)}
             </div>
             <label className="studio-settings"><span>Mirror</span>
               <select aria-label="Mirror Drawing" disabled={locked} value={mirror}
@@ -554,19 +608,19 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
                 <summary>Selection &amp; Move</summary>
                 <div className="studio-group" role="group" aria-label="Selection tools">
                   {(["Selection", "Move"] as const).map((item) => (
-                    <TouchButton key={item} type="button" aria-pressed={tool === item}
+                    <TouchButton key={item} type="button" title={toolTitles[item]} aria-pressed={tool === item}
                       disabled={!ready || locked || (item === "Move" && (!region.selection || !layer.visible))}
                       onClick={() => { setTool(item); setPan(false); }}>{item}</TouchButton>
                   ))}
                   <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
-                    onClick={() => region.copy(false)}>Copy</TouchButton>
+                    title="Copy (Ctrl/Cmd+C)" onClick={() => region.copy(false)}>Copy</TouchButton>
                   <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
-                    onClick={() => region.copy(true)}>Cut</TouchButton>
+                    title="Cut (Ctrl/Cmd+X)" onClick={() => region.copy(true)}>Cut</TouchButton>
                   <TouchButton type="button" disabled={!ready || locked || !region.canPaste}
-                    onClick={() => { region.paste(); setTool("Move"); setPan(false); }}>Paste</TouchButton>
+                    title="Paste (Ctrl/Cmd+V)" onClick={() => { region.paste(); setTool("Move"); setPan(false); }}>Paste</TouchButton>
                   <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
-                    onClick={region.remove}>Delete</TouchButton>
-                  <TouchButton type="button" disabled={locked || !region.selection} onClick={region.reset}>Deselect</TouchButton>
+                    title="Delete selection (Delete)" onClick={region.remove}>Delete</TouchButton>
+                  <TouchButton type="button" title="Deselect (Ctrl/Cmd+D)" disabled={locked || !region.selection} onClick={region.reset}>Deselect</TouchButton>
                   {region.pending && <>
                     <TouchButton type="button" disabled={busy} onClick={region.confirmPaste}>Confirm Paste</TouchButton>
                     <TouchButton type="button" onClick={() => { region.cancel(); }}>Cancel Paste</TouchButton>
@@ -596,7 +650,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       </div>
       <div className="studio-bottom">
         <span id="canvas-help">Draw with touch or mouse. Use arrow keys and Space on the canvas.</span>
-        <span className="storage-status" />
+        <span className="storage-status" aria-live="polite">{storageLabels[storageState]}</span>
         <span role="status">
           <span>{storageNotice || (!layer.visible && !eraseAllVisible ? `${layer.name} is hidden. Show it in Studio Pro to edit.` : notice)}</span>
           {!pro && ready && (layer.visible || eraseAllVisible) && <small className="active-layer-status">

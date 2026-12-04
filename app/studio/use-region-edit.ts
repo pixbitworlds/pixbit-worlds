@@ -132,6 +132,11 @@ export function useRegionEdit({ owner, size, revision, pixels, visible, gesture,
     return "Transform applied.";
   }
 
+  function selectAll() {
+    if (!visible || pending || gesture.current) return;
+    setSelection({ owner, region: { x: 0, y: 0, width: size, height: size } });
+  }
+
   function reset() {
     gesture.current = null;
     setActiveDrag(null);
@@ -142,5 +147,5 @@ export function useRegionEdit({ owner, size, revision, pixels, visible, gesture,
 
   const canPaste = visible && !!clipboard && clipboard.width <= size && clipboard.height <= size;
   return { region, selection, pending, preview, dragging: !!drag, canPaste, begin, update, finish,
-    copy, remove, paste, confirmPaste, cancel, reset, transform };
+    copy, remove, paste, confirmPaste, cancel, reset, selectAll, transform };
 }
