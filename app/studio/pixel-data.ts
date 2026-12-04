@@ -92,6 +92,10 @@ export function stamp(pixels: Pixels, size: Size, x: number, y: number, value: n
 }
 
 export function drawLine(pixels: Pixels, size: Size, from: Point, to: Point, value: number, brush: number) {
+  visitLine(from, to, (x, y) => stamp(pixels, size, x, y, value, brush));
+}
+
+export function visitLine(from: Point, to: Point, visit: (x: number, y: number) => void) {
   let { x, y } = from;
   const dx = Math.abs(to.x - x);
   const dy = -Math.abs(to.y - y);
@@ -99,7 +103,7 @@ export function drawLine(pixels: Pixels, size: Size, from: Point, to: Point, val
   const stepY = y < to.y ? 1 : -1;
   let error = dx + dy;
   while (true) {
-    stamp(pixels, size, x, y, value, brush);
+    visit(x, y);
     if (x === to.x && y === to.y) return;
     const twice = 2 * error;
     if (twice >= dy) { error += dy; x += stepX; }

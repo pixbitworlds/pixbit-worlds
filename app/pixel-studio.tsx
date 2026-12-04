@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  blank, canvasPoint, decodePng, drawLine, flood, fromHex,
+  blank, canvasPoint, decodePng, flood, fromHex,
   paint, palette, sizes, stamp, toHex,
   type Pixels, type Point, type Size,
 } from "./studio/pixel-data";
@@ -11,14 +11,20 @@ import { activePixels } from "./studio/document";
 import { useStudioDrafts } from "./studio/use-studio-drafts";
 import { composite } from "./studio/layers";
 import { LayersPanel } from "./studio/layers-panel";
+import { drawShape, isShape, mirrorAxes, mirrorModes, shapeTools, strokeLine, type MirrorMode, type ShapeTool } from "./studio/drawing-tools";
 
 const tools = [
   ["Pencil", "pencil"], ["Eraser", "eraser"], ["Fill", "fill"], ["Eyedropper", "dropper"],
 ] as const;
-type Tool = (typeof tools)[number][0];
+type Tool = (typeof tools)[number][0] | ShapeTool;
+type Stroke = {
+  id: number | "keyboard"; pixels: Pixels; last: Point; value: number; brush: number;
+  revision: number; allVisible: boolean; mirror: MirrorMode; shape?: ShapeTool; origin: Point;
+};
 
 export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const [tool, setTool] = useState<Tool>("Pencil");
+  const [mirror, setMirror] = useState<MirrorMode>("off");
   const [color, setColor] = useState(fromHex("#F7931A"));
   const [brush, setBrush] = useState(1);
   const [zoom, setZoom] = useState(1);
@@ -27,7 +33,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState("");
   const [cursor, setCursor] = useState<Point | null>(null);
-  const [panel, setPanel] = useState<"Tools" | "Layers" | "Preview">("Tools");
+  const [panel, setPanel] = useState<"Tools" | "Draw" | "Layers" | "Preview">("Tools");
   const [drawing, setDrawing] = useState(false);
   const studio = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -38,15 +44,15 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const upload = useRef<HTMLInputElement>(null);
   const importSequence = useRef(0);
   const panStart = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
-  const stroke = useRef<{
-    id: number; pixels: Pixels; last: Point; value: number; brush: number; revision: number; allVisible: boolean;
-  } | null>(null);
+  const stroke = useRef<Stroke | null>(null);
   const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo, applyLayer, eraseVisible } = useStudioDrafts(stroke);
   const { current: doc, past, future } = draft;
   const current = activePixels(doc);
   const layer = doc.layers.find((item) => item.id === doc.activeLayerId)!;
   const image = useMemo(() => composite(doc), [doc]);
   const eraseAllVisible = !pro && tool === "Eraser";
+  const mirrorMode = pro && (tool === "Pencil" || tool === "Eraser") ? mirror : "off";
+  const axes = mirrorAxes(mirrorMode);
   const canClear = pro
     ? layer.visible && current.some(Boolean)
     : doc.layers.some((item) => item.visible && item.pixels.some(Boolean));
@@ -142,6 +148,44 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     });
   }
 
+  function updateStroke(active: Stroke, cell: Point) {
+    if (active.shape) {
+      active.pixels = current.slice();
+      drawShape(active.pixels, size, active.shape, active.origin, cell, active.value, active.brush);
+    } else {
+      strokeLine(active.pixels, size, active.last, cell, active.value, active.brush, active.mirror);
+    }
+    active.last = cell;
+    renderStroke();
+  }
+
+  function startStroke(id: Stroke["id"], cell: Point) {
+    const active: Stroke = {
+      id, origin: cell, last: cell, pixels: eraseAllVisible ? blank(size) : current.slice(),
+      value: eraseAllVisible ? 1 : tool === "Eraser" ? 0 : color,
+      brush, revision: doc.revision, allVisible: eraseAllVisible, mirror: mirrorMode,
+      shape: isShape(tool) ? tool : undefined,
+    };
+    stroke.current = active;
+    setDrawing(true);
+    updateStroke(active, cell);
+  }
+
+  function endStroke(active: Stroke, cancel = false) {
+    stroke.current = null;
+    setDrawing(false);
+    if (!cancel) {
+      const accepted = active.allVisible
+        ? eraseVisible(active.pixels, size, active.revision)
+        : commit(active.pixels, size, active.revision);
+      if (accepted && !active.shape) return;
+      if (accepted && active.pixels.some((pixel, index) => pixel !== current[index])) return;
+    }
+    // A reverted preview may be the last thing on screen after a canceled or no-op drag.
+    if (canvas.current) paint(canvas.current, image, size);
+    if (preview.current?.offsetWidth) paint(preview.current, image, size);
+  }
+
   function applySingle(cell: Point) {
     if (tool === "Eyedropper") {
       const sampled = image[cell.y * size + cell.x];
@@ -164,7 +208,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
       return;
     }
     const pixels = current.slice();
-    stamp(pixels, size, cell.x, cell.y, tool === "Eraser" ? 0 : color, brush);
+    strokeLine(pixels, size, cell, cell, tool === "Eraser" ? 0 : color, brush, mirrorMode);
     commit(pixels);
   }
 
@@ -175,12 +219,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     if (tool === "Fill" || tool === "Eyedropper") { applySingle(cell); return; }
     if (!layer.visible && !eraseAllVisible) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const pixels = eraseAllVisible ? blank(size) : current.slice();
-    const value = eraseAllVisible ? 1 : tool === "Eraser" ? 0 : color;
-    stroke.current = { id: event.pointerId, pixels, last: cell, value, brush, revision: doc.revision, allVisible: eraseAllVisible };
-    setDrawing(true);
-    stamp(pixels, size, cell.x, cell.y, value, brush);
-    renderStroke();
+    startStroke(event.pointerId, cell);
   }
 
   function move(event: PointerEvent<HTMLCanvasElement>) {
@@ -188,23 +227,26 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     if (!active || active.id !== event.pointerId) return;
     const cell = point(event);
     if (cell.x === active.last.x && cell.y === active.last.y) return;
-    drawLine(active.pixels, size, active.last, cell, active.value, active.brush);
-    active.last = cell;
-    renderStroke();
+    updateStroke(active, cell);
   }
 
   function finish(event: PointerEvent<HTMLCanvasElement>) {
     const active = stroke.current;
     if (!active || active.id !== event.pointerId) return;
     if (event.type === "pointerup") move(event);
-    stroke.current = null;
-    setDrawing(false);
-    if (active.allVisible) eraseVisible(active.pixels, size, active.revision);
-    else commit(active.pixels, size, active.revision);
+    endStroke(active, !!active.shape && event.type !== "pointerup");
   }
 
   function keyboard(event: KeyboardEvent<HTMLCanvasElement>) {
-    if (!ready || stroke.current) return;
+    if (!ready) return;
+    const active = stroke.current;
+    if (active && event.key === "Escape" && active.shape) {
+      event.preventDefault();
+      event.stopPropagation();
+      endStroke(active, true);
+      return;
+    }
+    if (active && active.id !== "keyboard") return;
     const position = cursor ?? { x: 0, y: 0 };
     const directions: Record<string, Point> = {
       ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
@@ -213,15 +255,20 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     const direction = directions[event.key];
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
-      if (event.shiftKey) redo(); else undo();
+      if (!active) { if (event.shiftKey) redo(); else undo(); }
     } else if (direction) {
       event.preventDefault();
       const limit = (n: number) => Math.min(size - 1, Math.max(0, n));
-      setCursor({ x: limit(position.x + direction.x), y: limit(position.y + direction.y) });
+      const next = { x: limit(position.x + direction.x), y: limit(position.y + direction.y) };
+      setCursor(next);
+      if (active) updateStroke(active, next);
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       setCursor(position);
-      applySingle(position);
+      if (active) endStroke(active);
+      else if (isShape(tool)) {
+        if (layer.visible && !pan) startStroke("keyboard", position);
+      } else applySingle(position);
     }
   }
 
@@ -337,8 +384,14 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
           <div className="canvas-frame" style={pro ? { "--zoom": zoom } as CSSProperties : undefined}>
             <canvas ref={canvas} width={size} height={size} tabIndex={0} aria-label="Pixel drawing canvas"
               aria-describedby="canvas-help" onPointerDown={begin} onPointerMove={move} onPointerUp={finish}
-              onPointerCancel={finish} onLostPointerCapture={finish} onKeyDown={keyboard} onBlur={() => setCursor(null)} />
+              onPointerCancel={finish} onLostPointerCapture={finish} onKeyDown={keyboard} onBlur={() => {
+                const active = stroke.current;
+                if (active?.id === "keyboard") endStroke(active, true);
+                setCursor(null);
+              }} />
             {grid && <span className="canvas-grid" style={{ backgroundSize: `${100 / size}% ${100 / size}%` }} />}
+            {axes.horizontal && <span aria-hidden="true" className="mirror-guide mirror-guide-vertical" />}
+            {axes.vertical && <span aria-hidden="true" className="mirror-guide mirror-guide-horizontal" />}
             {cursor && <span className="canvas-cursor" style={{
               left: `${cursor.x * 100 / size}%`, top: `${cursor.y * 100 / size}%`,
               width: `${100 / size}%`, height: `${100 / size}%`,
@@ -347,7 +400,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
         </div>
         <div className="studio-controls">
           {pro && <div className="studio-group panel-switch" role="group" aria-label="Studio panels">
-            {(["Tools", "Layers", "Preview"] as const).map((item) =>
+            {(["Tools", "Draw", "Layers", "Preview"] as const).map((item) =>
               <button key={item} type="button" aria-pressed={panel === item} onClick={() => setPanel(item)}>{item}</button>)}
           </div>}
           <div className="tool-panel">
@@ -385,6 +438,20 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
             </div>
           </>}
           </div>
+          {pro && <section className="advanced-drawing" aria-label="Advanced drawing">
+            <h3>Shapes</h3>
+            <div className="studio-group" role="group" aria-label="Shape tools">
+              {shapeTools.map((shape) => <button key={shape} type="button" disabled={drawing} aria-pressed={tool === shape}
+                onClick={() => { setTool(shape); setPan(false); }}>{shape}</button>)}
+            </div>
+            <label className="studio-settings"><span>Mirror</span>
+              <select aria-label="Mirror Drawing" disabled={drawing} value={mirror}
+                onChange={(event) => { setMirror(event.target.value as MirrorMode); setPan(false); }}>
+                {mirrorModes.map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
+              </select>
+            </label>
+            {isShape(tool) && <p className="drawing-tip">Drag to draw, or set both ends with Space. Esc cancels.</p>}
+          </section>}
           {pro && <LayersPanel key={doc.id} doc={doc} disabled={!ready || drawing} apply={applyLayer} />}
         </div>
       </div>

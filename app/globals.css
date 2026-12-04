@@ -284,9 +284,10 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
 
 /* Keep auxiliary panels within the Drawing Desk's existing viewport budget. */
 .tool-panel { min-width: 0; }
-.panel-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin-bottom: .4rem; }
+.panel-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; margin-bottom: .4rem; }
 .studio-pro .panel-switch button { min-height: 32px; padding: .2rem; }
 .studio-pro[data-panel]:where(:not([data-panel="Tools"])) .tool-panel,
+.studio-pro[data-panel]:where(:not([data-panel="Draw"])) .advanced-drawing,
 .studio-pro[data-panel]:where(:not([data-panel="Layers"])) .layer-panel,
 .studio-pro[data-panel]:where(:not([data-panel="Preview"])) .preview-panel { display: none; }
 .preview-panel { min-width: 0; min-height: 0; padding: .65rem; overflow: auto; }
@@ -302,6 +303,11 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
 .layer-rename { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
 .layer-rename input { width: 100%; min-height: 32px; padding: .25rem; border: 1px solid #3b3630; background: #181715; }
 .active-layer-status { margin-inline-start: .5rem; color: var(--muted); }
+.advanced-drawing select { min-width: 0; max-width: 100%; }
+.drawing-tip { font-size: .78rem; color: var(--muted); }
+.mirror-guide { position: absolute; pointer-events: none; border-style: dashed; border-color: #f7931ab3; }
+.mirror-guide-vertical { inset: 0 auto 0 50%; border-left-width: 1px; }
+.mirror-guide-horizontal { inset: 50% 0 auto; border-top-width: 1px; }
 
 @media (min-width: 731px) {
   .studio-pro .studio-stage { grid-column: 1; grid-row: 1; }
@@ -316,9 +322,11 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
   .studio-pro .preview-panel { grid-column: 1; margin-top: 0; border-right: 1px solid var(--line); }
   .studio-pro .panel-switch { display: none; }
   .studio-pro[data-panel] .tool-panel,
+  .studio-pro[data-panel] .advanced-drawing,
   .studio-pro[data-panel] .preview-panel,
   .studio-pro[data-panel] .layer-panel { display: block; }
   .studio-pro .layer-panel { margin-top: .8rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+  .studio-pro .advanced-drawing { margin-top: .8rem; padding-top: .65rem; border-top: 1px solid var(--line); }
 }
 
 @media (max-width: 730px) {
