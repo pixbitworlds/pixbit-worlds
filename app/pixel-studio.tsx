@@ -18,6 +18,14 @@ import { useRegionEdit, type RegionDrag } from "./studio/use-region-edit";
 const tools = [
   ["Pencil", "pencil"], ["Eraser", "eraser"], ["Fill", "fill"], ["Eyedropper", "dropper"],
 ] as const;
+const transforms = [
+  ["flipHorizontal", "Flip Horizontal", "flipHorizontal", "Reflect left to right"],
+  ["flipVertical", "Flip Vertical", "flipVertical", "Reflect top to bottom"],
+  ["left", "Rotate Left", "rotateLeft", "Rotate 90° counterclockwise"],
+  ["right", "Rotate Right", "rotateRight", "Rotate 90° clockwise"],
+  ["half", "Rotate 180°", "rotateHalf", "Rotate by half a turn"],
+] as const;
+
 type Tool = (typeof tools)[number][0] | ShapeTool | "Selection" | "Move";
 type Stroke = {
   id: number | "keyboard"; pixels: Pixels; last: Point; value: number; brush: number;
@@ -541,29 +549,47 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
               </select>
             </label>
             {isShape(tool) && <p className="drawing-tip">Drag to draw, or set both ends with Space. Esc cancels.</p>}
-            <details className="selection-tools">
-              <summary>Selection &amp; Move</summary>
-              <div className="studio-group" role="group" aria-label="Selection tools">
-                {(["Selection", "Move"] as const).map((item) => (
-                  <TouchButton key={item} type="button" aria-pressed={tool === item}
-                    disabled={!ready || locked || (item === "Move" && (!region.selection || !layer.visible))}
-                    onClick={() => { setTool(item); setPan(false); }}>{item}</TouchButton>
-                ))}
-                <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
-                  onClick={() => region.copy(false)}>Copy</TouchButton>
-                <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
-                  onClick={() => region.copy(true)}>Cut</TouchButton>
-                <TouchButton type="button" disabled={!ready || locked || !region.canPaste}
-                  onClick={() => { region.paste(); setTool("Move"); setPan(false); }}>Paste</TouchButton>
-                <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
-                  onClick={region.remove}>Delete</TouchButton>
-                <TouchButton type="button" disabled={locked || !region.selection} onClick={region.reset}>Deselect</TouchButton>
-                {region.pending && <>
-                  <TouchButton type="button" disabled={busy} onClick={region.confirmPaste}>Confirm Paste</TouchButton>
-                  <TouchButton type="button" onClick={() => { region.cancel(); }}>Cancel Paste</TouchButton>
-                </>}
-              </div>
-            </details>
+            <div className="draw-disclosures">
+              <details className="selection-tools">
+                <summary>Selection &amp; Move</summary>
+                <div className="studio-group" role="group" aria-label="Selection tools">
+                  {(["Selection", "Move"] as const).map((item) => (
+                    <TouchButton key={item} type="button" aria-pressed={tool === item}
+                      disabled={!ready || locked || (item === "Move" && (!region.selection || !layer.visible))}
+                      onClick={() => { setTool(item); setPan(false); }}>{item}</TouchButton>
+                  ))}
+                  <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
+                    onClick={() => region.copy(false)}>Copy</TouchButton>
+                  <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
+                    onClick={() => region.copy(true)}>Cut</TouchButton>
+                  <TouchButton type="button" disabled={!ready || locked || !region.canPaste}
+                    onClick={() => { region.paste(); setTool("Move"); setPan(false); }}>Paste</TouchButton>
+                  <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
+                    onClick={region.remove}>Delete</TouchButton>
+                  <TouchButton type="button" disabled={locked || !region.selection} onClick={region.reset}>Deselect</TouchButton>
+                  {region.pending && <>
+                    <TouchButton type="button" disabled={busy} onClick={region.confirmPaste}>Confirm Paste</TouchButton>
+                    <TouchButton type="button" onClick={() => { region.cancel(); }}>Cancel Paste</TouchButton>
+                  </>}
+                </div>
+              </details>
+              <details className="selection-tools transform-tools">
+                <summary>Transform</summary>
+                <p className="drawing-tip" aria-live="polite">
+                  {region.selection ? "Scope: Selection" : "Scope: Active layer"}
+                </p>
+                <div className="studio-group" role="group" aria-label="Transform tools">
+                  {transforms.map(([operation, label, icon, tooltip]) => (
+                    <TouchButton key={operation} type="button" title={tooltip} disabled={!ready || locked || !layer.visible}
+                      onClick={() => {
+                        if (activeGesture.current) return;
+                        const message = region.transform(operation);
+                        if (message) setNotice(message);
+                      }}><Icon name={icon} /> {label}</TouchButton>
+                  ))}
+                </div>
+              </details>
+            </div>
           </section>}
           {pro && <LayersPanel key={doc.id} doc={doc} disabled={!ready || locked} apply={applyLayer} />}
         </div>

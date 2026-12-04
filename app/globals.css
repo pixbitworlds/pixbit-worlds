@@ -368,3 +368,11 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
   outline-offset: -2px;
   pointer-events: none;
 }
+
+.draw-disclosures { display: flex; flex-wrap: wrap; column-gap: .55rem; }
+.draw-disclosures details[open] { flex-basis: 100%; min-width: 0; }
+.transform-tools button svg { width: 1rem; height: 1rem; flex: none; }
+
+@media (min-width: 1560px) and (min-height: 720px) {
+  .draw-disclosures summary { font-size: .75rem; white-space: nowrap; }
+}

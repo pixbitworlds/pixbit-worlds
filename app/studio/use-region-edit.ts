@@ -2,6 +2,8 @@ import { useState, type RefObject } from "react";
 import type { Pixels, Point, Size } from "./pixel-data";
 import { contains, copyRegion, deleteRegion, place, placeBlock, regionBetween, type PixelBlock, type Region } from "./selection";
 
+import { transformRegion, type Transform } from "./transform";
+
 type OwnedRegion = { owner: string; region: Region };
 type Placement = OwnedRegion & { block: PixelBlock; revision: number };
 export type RegionDrag = {
@@ -121,6 +123,15 @@ export function useRegionEdit({ owner, size, revision, pixels, visible, gesture,
     return false;
   }
 
+  function transform(operation: Transform) {
+    if (!visible || pending || gesture.current) return;
+    const result = transformRegion(pixels, size, selection ?? { x: 0, y: 0, width: size, height: size }, operation);
+    if (!result.ok) return result.reason;
+    if (!commit(result.pixels, size, revision)) return "The draft changed. Try the transform again.";
+    if (selection) setSelection({ owner, region: result.destination });
+    return "Transform applied.";
+  }
+
   function reset() {
     gesture.current = null;
     setActiveDrag(null);
@@ -131,5 +142,5 @@ export function useRegionEdit({ owner, size, revision, pixels, visible, gesture,
 
   const canPaste = visible && !!clipboard && clipboard.width <= size && clipboard.height <= size;
   return { region, selection, pending, preview, dragging: !!drag, canPaste, begin, update, finish,
-    copy, remove, paste, confirmPaste, cancel, reset };
+    copy, remove, paste, confirmPaste, cancel, reset, transform };
 }
