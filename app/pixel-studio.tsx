@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
   blank, canvasPoint, decodePng, flood, fromHex,
   paint, palette, sizes, stamp, toHex,
@@ -13,16 +13,44 @@ import { composite } from "./studio/layers";
 import { LayersPanel } from "./studio/layers-panel";
 import { drawShape, isShape, mirrorAxes, mirrorModes, shapeTools, strokeLine, type MirrorMode, type ShapeTool } from "./studio/drawing-tools";
 
+import { useRegionEdit, type RegionDrag } from "./studio/use-region-edit";
+
 const tools = [
   ["Pencil", "pencil"], ["Eraser", "eraser"], ["Fill", "fill"], ["Eyedropper", "dropper"],
 ] as const;
-type Tool = (typeof tools)[number][0] | ShapeTool;
+type Tool = (typeof tools)[number][0] | ShapeTool | "Selection" | "Move";
 type Stroke = {
   id: number | "keyboard"; pixels: Pixels; last: Point; value: number; brush: number;
   revision: number; allVisible: boolean; mirror: MirrorMode; shape?: ShapeTool; origin: Point;
 };
 
+function TouchButton({ onClick, ...props }: Omit<ComponentProps<"button">, "onClick"> & { onClick: () => void }) {
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const handledTouch = useRef(false);
+  return <button {...props}
+    onPointerDown={(event) => {
+      handledTouch.current = false;
+      touch.current = event.pointerType === "touch" ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+    }}
+    onPointerCancel={() => { touch.current = null; }}
+    onPointerUp={(event) => {
+      const start = touch.current;
+      touch.current = null;
+      if (!start || start.id !== event.pointerId ||
+        Math.hypot(start.x - event.clientX, start.y - event.clientY) > 8) return;
+      const target = event.currentTarget;
+      if (!target.contains(document.elementFromPoint(event.clientX, event.clientY))) return;
+      handledTouch.current = true;
+      onClick();
+    }}
+    onClick={(event) => {
+      if (!handledTouch.current || event.detail === 0) onClick();
+      handledTouch.current = false;
+    }} />;
+}
+
 export default function PixelStudio({ pro = false }: { pro?: boolean }) {
+  const CanvasAction = pro ? TouchButton : "button";
   const [tool, setTool] = useState<Tool>("Pencil");
   const [mirror, setMirror] = useState<MirrorMode>("off");
   const [color, setColor] = useState(fromHex("#F7931A"));
@@ -45,11 +73,19 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const importSequence = useRef(0);
   const panStart = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
   const stroke = useRef<Stroke | null>(null);
-  const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo, applyLayer, eraseVisible } = useStudioDrafts(stroke);
+  const regionGesture = useRef<RegionDrag | null>(null);
+  const activeGesture = useMemo(() => ({ get current() { return stroke.current || regionGesture.current; } }), []);
+  const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo, applyLayer, eraseVisible } = useStudioDrafts(activeGesture);
   const { current: doc, past, future } = draft;
   const current = activePixels(doc);
   const layer = doc.layers.find((item) => item.id === doc.activeLayerId)!;
   const image = useMemo(() => composite(doc), [doc]);
+  const region = useRegionEdit({ owner: `${doc.id}:${doc.activeLayerId}:${size}`, size,
+    revision: doc.revision, pixels: current, visible: layer.visible, gesture: regionGesture, commit });
+  const renderedImage = useMemo(() => region.preview ? composite(doc, region.preview) : image, [doc, image, region.preview]);
+  const regionTool = tool === "Selection" || tool === "Move";
+  const busy = drawing || region.dragging;
+  const locked = busy || !!region.pending;
   const eraseAllVisible = !pro && tool === "Eraser";
   const mirrorMode = pro && (tool === "Pencil" || tool === "Eraser") ? mirror : "off";
   const axes = mirrorAxes(mirrorMode);
@@ -58,19 +94,20 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     : doc.layers.some((item) => item.visible && item.pixels.some(Boolean));
 
   useEffect(() => {
-    if (canvas.current) paint(canvas.current, image, size);
+    if (canvas.current) paint(canvas.current, renderedImage, size);
     const thumbnail = preview.current;
     const showThumbnail = () => {
-      if (thumbnail?.offsetWidth && !stroke.current) paint(thumbnail, image, size);
+      if (thumbnail?.offsetWidth && !stroke.current) paint(thumbnail, renderedImage, size);
     };
     const observer = thumbnail && new ResizeObserver(showThumbnail);
     if (thumbnail) observer?.observe(thumbnail);
+    showThumbnail();
     return () => {
       observer?.disconnect();
       if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
       paintFrame.current = null;
     };
-  }, [image, size]);
+  }, [renderedImage, size]);
 
   useEffect(() => {
     if (pro) return;
@@ -216,6 +253,14 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     if (!ready || pan || stroke.current || event.button !== 0) return;
     const cell = point(event);
     setCursor(null);
+    if (regionTool || region.pending || regionGesture.current) {
+      if (region.begin(event.pointerId, cell, tool === "Move")) {
+        event.currentTarget.focus({ preventScroll: true });
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setCursor(null);
+      }
+      return;
+    }
     if (tool === "Fill" || tool === "Eyedropper") { applySingle(cell); return; }
     if (!layer.visible && !eraseAllVisible) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -223,6 +268,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   function move(event: PointerEvent<HTMLCanvasElement>) {
+    if (regionGesture.current) { region.update(event.pointerId, point(event)); return; }
     const active = stroke.current;
     if (!active || active.id !== event.pointerId) return;
     const cell = point(event);
@@ -231,6 +277,10 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   function finish(event: PointerEvent<HTMLCanvasElement>) {
+    if (regionGesture.current) {
+      region.finish(event.pointerId, point(event), event.type === "pointerup");
+      return;
+    }
     const active = stroke.current;
     if (!active || active.id !== event.pointerId) return;
     if (event.type === "pointerup") move(event);
@@ -239,6 +289,17 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
 
   function keyboard(event: KeyboardEvent<HTMLCanvasElement>) {
     if (!ready) return;
+    if (regionGesture.current || region.pending || regionTool) {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        if (event.key === "Enter") region.confirmPaste();
+        return;
+      }
+      if (locked && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        return;
+      }
+    }
     const active = stroke.current;
     if (active && event.key === "Escape" && active.shape) {
       event.preventDefault();
@@ -273,12 +334,12 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   }
 
   async function importPng(file: File) {
-    if (!layer.visible || stroke.current) return;
+    if (!layer.visible || activeGesture.current || region.pending) return;
     const sequence = ++importSequence.current;
     try {
       const pixels = await decodePng(file, size);
       if (sequence !== importSequence.current) return;
-      if (stroke.current) { setNotice("Finish drawing before importing."); return; }
+      if (activeGesture.current) { setNotice("Finish drawing before importing."); return; }
       if (!commit(pixels, size, draft.current.revision)) {
         setNotice("This canvas changed during import. Choose the PNG again.");
         return;
@@ -318,7 +379,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
     const next = Math.max(.5, Math.min(3, zoom + amount));
     const area = stage.current;
     const image = canvas.current?.getBoundingClientRect();
-    if (next === zoom || stroke.current || !area || !image) return;
+    if (next === zoom || activeGesture.current || !area || !image) return;
     const viewport = area.getBoundingClientRect();
     zoomAnchor.current = {
       x: (viewport.left + area.clientWidth / 2 - image.left) / image.width,
@@ -329,21 +390,46 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
 
   return (
     <div className={`studio${pro ? " studio-pro" : ""}${full ? " studio-full" : ""}`} ref={studio}
+      onKeyDown={pro ? (event) => {
+        if (event.target instanceof HTMLElement &&
+          event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+        if (event.key === "Escape" && region.cancel()) {
+          event.preventDefault();
+          return;
+        }
+        if (!ready || locked) return;
+        const key = event.key.toLowerCase();
+        if (!event.altKey && !event.shiftKey && (event.ctrlKey || event.metaKey)) {
+          if (key === "v" && region.canPaste) {
+            event.preventDefault();
+            region.paste();
+            setTool("Move");
+            setPan(false);
+          } else if ((key === "c" || key === "x") && region.selection && layer.visible) {
+            event.preventDefault();
+            region.copy(key === "x");
+          }
+        } else if (key === "delete" && !event.altKey && region.selection && layer.visible) {
+          event.preventDefault();
+          region.remove();
+        }
+      } : undefined}
       translate="no" data-storage={storageState} data-panel={pro ? panel : undefined}>
       <div className="studio-top">
         <strong><Icon name="grid" /> DRAWING DESK</strong>
         <div className="studio-group" role="group" aria-label="Canvas actions">
-          <select aria-label="Canvas size" value={size} disabled={!ready} onChange={(event) => {
-            if (stroke.current) return;
+          <select aria-label="Canvas size" value={size} disabled={!ready || (pro && locked)} onChange={(event) => {
+            if (activeGesture.current) return;
+            region.reset();
             setCursor(null);
             changeSize(Number(event.target.value) as Size);
           }}>
             {sizes.map((size) => <option key={size} value={size}>{size} × {size}</option>)}
           </select>
           <button type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>Grid</button>
-          <button type="button" disabled={drawing || !past.length} onClick={undo}>Undo</button>
-          <button type="button" disabled={drawing || !future.length} onClick={redo}>Redo</button>
-          <button type="button" disabled={!ready || drawing || !canClear} onClick={() => {
+          <CanvasAction type="button" disabled={locked || !past.length} onClick={undo}>Undo</CanvasAction>
+          <CanvasAction type="button" disabled={locked || !future.length} onClick={redo}>Redo</CanvasAction>
+          <button type="button" disabled={!ready || locked || !canClear} onClick={() => {
             if (stroke.current) return;
             if (pro) commit(blank(size), size, doc.revision);
             else eraseVisible(undefined, size, doc.revision);
@@ -354,9 +440,9 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
               event.target.value = "";
               if (file) void importPng(file);
             }} />
-            <button type="button" disabled={!ready || drawing || !layer.visible} onClick={() => upload.current?.click()}>Import PNG</button>
+            <button type="button" disabled={!ready || locked || !layer.visible} onClick={() => upload.current?.click()}>Import PNG</button>
           </>}
-          <button type="button" className="export" disabled={!ready} onClick={exportPng}>Export PNG</button>
+          <CanvasAction type="button" className="export" disabled={!ready} onClick={exportPng}>Export PNG</CanvasAction>
           {pro && <button type="button" aria-pressed={full} onClick={toggleFull}>{full ? "Exit fullscreen" : "Fullscreen"}</button>}
         </div>
       </div>
@@ -392,6 +478,10 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
             {grid && <span className="canvas-grid" style={{ backgroundSize: `${100 / size}% ${100 / size}%` }} />}
             {axes.horizontal && <span aria-hidden="true" className="mirror-guide mirror-guide-vertical" />}
             {axes.vertical && <span aria-hidden="true" className="mirror-guide mirror-guide-horizontal" />}
+            {pro && region.region && <span aria-hidden="true" className="selection-outline" style={{
+              left: `${region.region.x * 100 / size}%`, top: `${region.region.y * 100 / size}%`,
+              width: `${region.region.width * 100 / size}%`, height: `${region.region.height * 100 / size}%`,
+            }} />}
             {cursor && <span className="canvas-cursor" style={{
               left: `${cursor.x * 100 / size}%`, top: `${cursor.y * 100 / size}%`,
               width: `${100 / size}%`, height: `${100 / size}%`,
@@ -406,7 +496,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
           <div className="tool-panel">
           <h3>Tools</h3>
           <div className="studio-group tool-group" role="group" aria-label="Drawing tools">
-            {(pro ? tools : tools.slice(0, 3)).map(([item, icon]) => <button key={item} type="button" aria-pressed={tool === item}
+            {(pro ? tools : tools.slice(0, 3)).map(([item, icon]) => <button key={item} type="button" aria-pressed={tool === item} disabled={pro && locked}
               onClick={() => { setTool(item); setPan(false); }}><Icon name={icon} /> {item}</button>)}
           </div>
           {pro && <div className="studio-settings">
@@ -434,25 +524,48 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
               <button type="button" aria-label="Zoom out" disabled={zoom === .5} onClick={() => zoomBy(-.25)}>−</button>
               <button type="button" aria-label="Reset zoom" onClick={() => { setZoom(1); stage.current?.scrollTo(0, 0); }}>{Math.round(zoom * 100)}%</button>
               <button type="button" aria-label="Zoom in" disabled={zoom === 3} onClick={() => zoomBy(.25)}>+</button>
-              <button type="button" aria-pressed={pan} onClick={() => setPan(!pan)}>Pan</button>
+              <button type="button" aria-pressed={pan} disabled={locked} onClick={() => setPan(!pan)}>Pan</button>
             </div>
           </>}
           </div>
           {pro && <section className="advanced-drawing" aria-label="Advanced drawing">
             <h3>Shapes</h3>
             <div className="studio-group" role="group" aria-label="Shape tools">
-              {shapeTools.map((shape) => <button key={shape} type="button" disabled={drawing} aria-pressed={tool === shape}
+              {shapeTools.map((shape) => <button key={shape} type="button" disabled={locked} aria-pressed={tool === shape}
                 onClick={() => { setTool(shape); setPan(false); }}>{shape}</button>)}
             </div>
             <label className="studio-settings"><span>Mirror</span>
-              <select aria-label="Mirror Drawing" disabled={drawing} value={mirror}
+              <select aria-label="Mirror Drawing" disabled={locked} value={mirror}
                 onChange={(event) => { setMirror(event.target.value as MirrorMode); setPan(false); }}>
                 {mirrorModes.map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
               </select>
             </label>
             {isShape(tool) && <p className="drawing-tip">Drag to draw, or set both ends with Space. Esc cancels.</p>}
+            <details className="selection-tools">
+              <summary>Selection &amp; Move</summary>
+              <div className="studio-group" role="group" aria-label="Selection tools">
+                {(["Selection", "Move"] as const).map((item) => (
+                  <TouchButton key={item} type="button" aria-pressed={tool === item}
+                    disabled={!ready || locked || (item === "Move" && (!region.selection || !layer.visible))}
+                    onClick={() => { setTool(item); setPan(false); }}>{item}</TouchButton>
+                ))}
+                <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
+                  onClick={() => region.copy(false)}>Copy</TouchButton>
+                <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
+                  onClick={() => region.copy(true)}>Cut</TouchButton>
+                <TouchButton type="button" disabled={!ready || locked || !region.canPaste}
+                  onClick={() => { region.paste(); setTool("Move"); setPan(false); }}>Paste</TouchButton>
+                <TouchButton type="button" disabled={!ready || locked || !region.selection || !layer.visible}
+                  onClick={region.remove}>Delete</TouchButton>
+                <TouchButton type="button" disabled={locked || !region.selection} onClick={region.reset}>Deselect</TouchButton>
+                {region.pending && <>
+                  <TouchButton type="button" disabled={busy} onClick={region.confirmPaste}>Confirm Paste</TouchButton>
+                  <TouchButton type="button" onClick={() => { region.cancel(); }}>Cancel Paste</TouchButton>
+                </>}
+              </div>
+            </details>
           </section>}
-          {pro && <LayersPanel key={doc.id} doc={doc} disabled={!ready || drawing} apply={applyLayer} />}
+          {pro && <LayersPanel key={doc.id} doc={doc} disabled={!ready || locked} apply={applyLayer} />}
         </div>
       </div>
       <div className="studio-bottom">
