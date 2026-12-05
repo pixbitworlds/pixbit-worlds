@@ -97,6 +97,18 @@ for (const width of [1440, 390]) {
       const status = page.getByRole("status").filter({ hasText: "coins loaded" });
       const details = page.getByRole("complementary", { name: "Selected coin" });
       await expect(details.getByRole("heading", { name: "Bitcoin", exact: true })).toBeVisible();
+      const overview = page.getByRole("region", { name: "Market Overview", exact: true });
+      const top = page.getByRole("region", { name: "Top Cryptos" });
+      const alerts = page.getByRole("region", { name: "Market Alerts" });
+      const map = page.getByRole("group", { name: "Dashboard market cap tiles" });
+      await expect(overview.getByText("Shown market cap")).toBeVisible();
+      await expect(alerts.getByText("Snapshot moves of 10% or more over 24h.")).toBeVisible();
+      await top.getByRole("button", { name: /^ETH\b/ }).click();
+      await expect(details.getByRole("heading", { name: "Ethereum", exact: true })).toBeVisible();
+      await expect(map.getByRole("button", { name: /^ETH,/ })).toHaveAttribute("aria-pressed", "true");
+      await map.getByRole("button", { name: /^BTC,/ }).click();
+      await expect(top.getByRole("button", { name: /^BTC\b/ })).toHaveAttribute("aria-pressed", "true");
+      await expect(details.getByRole("heading", { name: "Bitcoin", exact: true })).toBeVisible();
       const limit = page.getByLabel("Coin limit");
       await expect(limit).toHaveValue("10");
       expect(await limit.locator("option").allTextContents()).toEqual(["10", "25", "50"]);

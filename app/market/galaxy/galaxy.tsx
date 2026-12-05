@@ -1,14 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GalaxyCoin } from "./data";
 import { GalaxyCanvas } from "./canvas";
-import { changeFormat, direction, priceFormat } from "./draw";
+import { MarketDetails, MarketOverview } from "./dashboard-panels";
 import { galaxyFit, initialCamera, orbitPoint, placePlanets, zoomLimit } from "./geometry";
 import styles from "./galaxy.module.css";
 
-const cap = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact" });
 const coinLimits = [10, 25, 50] as const;
 const maxCoins = coinLimits[2];
 
@@ -95,71 +93,54 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
       data-expanded={expanded || full} onKeyDown={(event) => {
         if (event.key === "Escape") { setExpanded(false); setQuery(""); }
       }}>
-      <div className={styles.toolbar}>
-        <div className={styles.search}><label>Find a coin
-          <input type="search" value={query} placeholder="Name or symbol" onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter" && matches[0]) focusCoin(matches[0]); }} />
-          </label>
-          {term && <span className={styles.matches} role="group" aria-label="Search results">
-            <span role="status">{matches.length ? `${matches.length} matches` : "No matching coins"}</span>
-            {matches.map((coin) => <button key={coin.id} type="button" onClick={() => focusCoin(coin)}>
-              {coin.symbol} · {coin.name}
-            </button>)}
-          </span>}
+      <MarketOverview coins={visible} selected={selected} pick={focusCoin} />
+      <div className={styles.center}>
+        <div className={styles.toolbar}>
+          <div className={styles.search}><label>Find a coin
+            <input type="search" value={query} placeholder="Name or symbol" onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter" && matches[0]) focusCoin(matches[0]); }} />
+            </label>
+            {term && <span className={styles.matches} role="group" aria-label="Search results">
+              <span role="status">{matches.length ? `${matches.length} matches` : "No matching coins"}</span>
+              {matches.map((coin) => <button key={coin.id} type="button" onClick={() => focusCoin(coin)}>
+                {coin.symbol} · {coin.name}
+              </button>)}
+            </span>}
+          </div>
+          <label>Coin limit<select value={count} onChange={(event) => {
+            setCount(Number(event.target.value));
+            camera.current = { ...initialCamera };
+            redraw.current();
+          }}>
+            {coinLimits.map((limit) => <option key={limit}>{limit}</option>)}
+          </select></label>
+          <div className={styles.actions} aria-label="Camera controls" role="group">
+            <button type="button" aria-label="Zoom in" onClick={() => zoom(1.25)}>+</button>
+            <button type="button" aria-label="Zoom out" onClick={() => zoom(.8)}>−</button>
+            <button type="button" onClick={() => { camera.current = { ...initialCamera }; angle.current = 0; redraw.current(); }}>Reset</button>
+            <button type="button" aria-pressed={expanded || full} onClick={() => void toggleFullscreen()}>
+              {expanded || full ? "Exit fullscreen" : "Fullscreen"}
+            </button>
+          </div>
         </div>
-        <label>Coin limit<select value={count} onChange={(event) => {
-          setCount(Number(event.target.value));
-          camera.current = { ...initialCamera };
-          redraw.current();
-        }}>
-          {coinLimits.map((limit) => <option key={limit}>{limit}</option>)}
-        </select></label>
-        <div className={styles.actions} aria-label="Camera controls" role="group">
-          <button type="button" aria-label="Zoom in" onClick={() => zoom(1.25)}>+</button>
-          <button type="button" aria-label="Zoom out" onClick={() => zoom(.8)}>−</button>
-          <button type="button" onClick={() => { camera.current = { ...initialCamera }; angle.current = 0; redraw.current(); }}>Reset</button>
-          <button type="button" aria-pressed={expanded || full} onClick={() => void toggleFullscreen()}>
-            {expanded || full ? "Exit fullscreen" : "Fullscreen"}
-          </button>
+        <div className={styles.options} aria-label="Galaxy display options" role="group">
+          <label><input type="checkbox" checked={auto && !reduce} disabled={reduce} onChange={(event) => setAuto(event.target.checked)} />Auto Orbit</label>
+          <label><input type="checkbox" checked={labels} onChange={(event) => setLabels(event.target.checked)} />Labels</label>
+          <label><input type="checkbox" checked={paths} onChange={(event) => setPaths(event.target.checked)} />Paths</label>
+          <label><input type="checkbox" checked={orbits} onChange={(event) => setOrbits(event.target.checked)} />Orbits</label>
+          <span role="status">{visible.length} of {count} coins loaded · {planets.length} plotted</span>
         </div>
-      </div>
-      <div className={styles.options} aria-label="Galaxy display options" role="group">
-        <label><input type="checkbox" checked={auto && !reduce} disabled={reduce} onChange={(event) => setAuto(event.target.checked)} />Auto Orbit</label>
-        <label><input type="checkbox" checked={labels} onChange={(event) => setLabels(event.target.checked)} />Labels</label>
-        <label><input type="checkbox" checked={paths} onChange={(event) => setPaths(event.target.checked)} />Paths</label>
-        <label><input type="checkbox" checked={orbits} onChange={(event) => setOrbits(event.target.checked)} />Orbits</label>
-        <span role="status">{visible.length} of {count} coins loaded · {planets.length} plotted</span>
-      </div>
-      <div className={styles.explorer}>
         <div className={styles.stage} ref={stage}>
           <GalaxyCanvas view={{ planets, global, portrait, selected: selected?.id ?? "", labels, paths, orbits, auto: auto && !reduce }}
             onPick={setId} cameraRef={camera} invalidateRef={redraw} angle={angle} />
         </div>
-        {selected && <aside aria-label="Selected coin" aria-live="polite" className={styles.details}>
-          <p className={styles.symbol}>
-            {selected.logo && <span aria-hidden="true" style={{ backgroundImage: `url("${selected.logo}")` }} />}
-            {selected.symbol}
-          </p>
-          <h2>{selected.name}</h2>
-          <dl>
-            <dt>Price</dt><dd>{selected.price === null ? "Unavailable" : priceFormat.format(selected.price)}</dd>
-            <dt>Market cap</dt><dd>{selected.cap === null ? "Unavailable" : cap.format(selected.cap)}</dd>
-            <dt>24h change</dt><dd data-direction={direction(selected.change)}>
-              {selected.change === null ? "Unavailable" : changeFormat.format(selected.change) + "%"}
-            </dd>
-          </dl>
-          {selected.updatedAt && <p className={styles.updated}>CoinGecko update <time dateTime={selected.updatedAt}>
-            {selected.updatedAt.slice(0, 16).replace("T", " ")} UTC</time></p>}
-          {selected.worldMint && <Link className={styles.enter} href={`/market/world/${selected.worldMint}`} prefetch={false}>
-            {selected.id === "solana" ? "Open Wrapped SOL World" : "Enter token world"}
-          </Link>}
-        </aside>}
+        <p className={styles.legend}>Disk area represents market cap. Green is up, red is down, slate is flat, and muted violet means change unavailable.{global && " The orange Bitcoin sun is a reference point."} Orbits and paths are decorative.</p>
+        {!!unavailable.length && <details className={styles.unavailable}>
+          <summary>{unavailable.length} coins without a usable market cap</summary>
+          {unavailable.map((coin) => <button key={coin.id} type="button" onClick={() => focusCoin(coin)}>{coin.symbol} · {coin.name}</button>)}
+        </details>}
       </div>
-      <p className={styles.legend}>Disk area represents market cap. Green is up, red is down, slate is flat, and muted violet means change unavailable.{global && " The orange Bitcoin sun is a reference point."} Orbits and paths are decorative.</p>
-      {!!unavailable.length && <details className={styles.unavailable}>
-        <summary>{unavailable.length} coins without a usable market cap</summary>
-        {unavailable.map((coin) => <button key={coin.id} type="button" onClick={() => focusCoin(coin)}>{coin.symbol} · {coin.name}</button>)}
-      </details>}
+      <MarketDetails coins={visible} selected={selected} pick={focusCoin} />
     </section>
   );
 }
