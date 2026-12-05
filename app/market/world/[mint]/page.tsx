@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { CollaborativeWorld } from "../../collab/collaborative-world";
 import { address } from "../../model";
 import { readWorldToken } from "../../token-feed";
 import styles from "../../market.module.css";
@@ -17,9 +19,9 @@ export default async function TokenWorld({ params }: { params: Promise<{ mint: s
   const token = await readWorldToken(mint);
   const name = token?.name || token?.symbol || "Solana Token";
   return (
-    <main id="main" className="shell pro-page">
+    <main id="main" className={`shell pro-page ${styles.tokenWorld}`}>
       <header className={styles.worldIntro}>
-        <a className="eyebrow" href="/market">Back to Market World</a>
+        <Link className={`button ${styles.backToMarket}`} href="/market" prefetch={false}><span aria-hidden="true">←</span> Back to Market</Link>
         <h1>{name} World</h1>
         <p>Solana mint <code>{mint}</code></p>
         {token ? (
@@ -36,7 +38,8 @@ export default async function TokenWorld({ params }: { params: Promise<{ mint: s
         <p>Drafts save on this device. Share this page to open the same token world on another device. Export PNG to share your artwork.</p>
         <p className={styles.attribution}>Market data by <a href="https://www.coingecko.com/en/api">CoinGecko</a>.</p>
       </header>
-      <WorldEditor key={mint} mint={mint} volume={token?.volume ?? null} liquidity={token?.liquidity ?? null} />
+      <WorldEditor key={`studio:${mint}`} mint={mint} volume={token?.volume ?? null} liquidity={token?.liquidity ?? null} />
+      <CollaborativeWorld key={`collab:${mint}`} mint={mint} />
     </main>
   );
 }

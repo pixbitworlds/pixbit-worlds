@@ -1,5 +1,6 @@
 import "server-only";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { createMarketFeed } from "./feed";
 import { PoolMap } from "./pool-map";
@@ -16,6 +17,9 @@ export default async function MarketPage() {
       <p className="eyebrow">SOLANA · 24H TRENDING POOLS</p>
       <h1>Market World</h1>
       <p>Explore Solana liquidity pools, one pixel tile at a time.</p>
+      <Link className={`button primary ${styles.featuredWorld}`} href="/market/world/So11111111111111111111111111111111111111112" prefetch={false}>
+        Open Wrapped SOL World
+      </Link>
       {"world" in feed ? (
         <>
           <p className={styles.timestamp}>
