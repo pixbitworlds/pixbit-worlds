@@ -13,6 +13,7 @@ export type MarketPool = {
   base: MarketToken | null;
   quote: MarketToken | null;
   priceUsd: number | null;
+  marketCapUsd: number | null;
   liquidityUsd: number | null;
   volume24hUsd: number | null;
   change24h: number | null;
@@ -64,11 +65,15 @@ export function marketWorld(payload: unknown, now: number): MarketWorld {
       };
     };
     const dex = related("dex");
+    const capValue = attrs.market_cap_usd;
+    const marketCap = typeof capValue === "string" && !/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(capValue.trim())
+      ? null : number(capValue);
     pools.push({
       address: poolAddress, name, rank: pools.length + 1,
       dex: dex?.type === "dex" ? label(record(dex.attributes).name) || null : null,
       base: token("base_token"), quote: token("quote_token"),
       priceUsd: number(attrs.base_token_price_usd),
+      marketCapUsd: marketCap && marketCap > 0 ? marketCap : null,
       liquidityUsd: number(attrs.reserve_in_usd),
       volume24hUsd: number(record(attrs.volume_usd).h24),
       change24h: number(record(attrs.price_change_percentage).h24, true),

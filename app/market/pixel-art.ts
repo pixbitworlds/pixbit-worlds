@@ -1,4 +1,5 @@
 import type { MarketPool } from "./model";
+import { mapHeight, mapWidth, squarify, type WeightedItem } from "./treemap";
 
 export const longTailLimit = 1_000_000;
 export const isLongTail = (pool: MarketPool) => pool.liquidityUsd !== null && pool.liquidityUsd < longTailLimit;
@@ -10,43 +11,40 @@ export function tileTone(change: number | null) {
   return "flat";
 }
 
-export const tileColors = { up: "#347d61", down: "#a84c51", flat: "#a56b32", unknown: "#535565" };
+export const tileColors = { up: "#23583d", down: "#793536", flat: "#4b4945", unknown: "#303446" };
 
-export function tileSpan(volume: number | null) {
-  if (volume !== null && volume >= 1_000_000) return 3;
-  if (volume !== null && volume >= 100_000) return 2;
-  return 1;
+export function marketTiles(pools: MarketPool[]) {
+  const tokens = new Map<string, WeightedItem<MarketPool>>();
+  for (const pool of pools) {
+    const mint = pool.base?.address;
+    const weight = pool.marketCapUsd;
+    if (!mint || weight === null || !Number.isFinite(weight) || weight <= 0) continue;
+    const current = tokens.get(mint);
+    if (!current || pool.rank < current.value.rank) tokens.set(mint, { id: mint, weight, value: pool });
+  }
+  return squarify([...tokens.values()], mapWidth, mapHeight);
 }
 
-export function exportMarketArt(pools: MarketPool[]) {
-  const columns = 6;
-  const cell = 16;
-  const tiles = [];
-  let column = 0;
-  let row = 0;
-  for (const pool of pools) {
-    const span = tileSpan(pool.volume24hUsd);
-    if (column + span > columns) {
-      row++;
-      column = 0;
-    }
-    tiles.push({ x: column * cell, y: row * cell, width: span * cell, color: tileColors[tileTone(pool.change24h)] });
-    column += span;
-  }
+export function exportMarketArt(tiles: ReturnType<typeof marketTiles>) {
   const canvas = document.createElement("canvas");
-  canvas.width = columns * cell;
-  canvas.height = (row + 1) * cell;
+  canvas.width = 180;
+  canvas.height = 120;
   const context = canvas.getContext("2d");
   if (!context) return false;
-  context.fillStyle = "#000000";
+  context.fillStyle = "#000";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  for (const { x, y, width, color } of tiles) {
-    context.fillStyle = color;
-    context.fillRect(x + 1, y + 1, width - 2, cell - 2);
-    context.fillStyle = "#000000";
-    for (let window = x + 4; window < x + width - 4; window += 5) {
-      context.fillRect(window, y + 4, 2, 2);
-      context.fillRect(window, y + 9, 2, 2);
+  for (const { x, y, width, height, value } of tiles) {
+    const left = Math.round(x * canvas.width / mapWidth);
+    const top = Math.round(y * canvas.height / mapHeight);
+    const right = Math.round((x + width) * canvas.width / mapWidth);
+    const bottom = Math.round((y + height) * canvas.height / mapHeight);
+    context.fillStyle = tileColors[tileTone(value.change24h)];
+    context.fillRect(left, top, right - left, bottom - top);
+    if (right - left >= 10 && bottom - top >= 10) {
+      context.fillStyle = "#000";
+      for (let px = left + 3; px < right - 3; px += 5) {
+        for (let py = top + 3; py < bottom - 3; py += 5) context.fillRect(px, py, 1, 1);
+      }
     }
   }
   const link = document.createElement("a");

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { MarketPool, MarketToken } from "./model";
-import { exportMarketArt, isLongTail, tileColors, tileSpan, tileTone } from "./pixel-art";
+import { exportMarketArt, isLongTail, marketTiles, tileColors, tileTone } from "./pixel-art";
+import { mapHeight, mapWidth } from "./treemap";
 import styles from "./market.module.css";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact" });
@@ -11,12 +12,15 @@ const price = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD
 const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const money = (value: number | null) => value === null ? "Unavailable" : dollars.format(value);
 const change = (value: number | null) => value === null ? "Unavailable" : percent.format(value) + "%";
+const tokenPrice = (value: number | null) => value === null ? "Unavailable" : price.format(value);
 const sorts = {
   discovery: "Long-tail first", trending: "Trending rank", volume24hUsd: "Highest volume",
   liquidityUsd: "Highest liquidity", change24h: "Largest gain",
+  marketCapUsd: "Largest market cap",
 } as const;
 type Sort = keyof typeof sorts;
 const tones = { up: "Up", down: "Down", flat: "Flat", unknown: "Unavailable" } as const;
+const ticker = (pool: MarketPool) => pool.base?.symbol || pool.base?.name || pool.name;
 
 function Token({ token }: { token: MarketToken | null }) {
   if (!token) return <span>Metadata unavailable</span>;
@@ -26,6 +30,7 @@ function Token({ token }: { token: MarketToken | null }) {
 
 export function PoolMap({ pools }: { pools: MarketPool[] }) {
   const [address, setAddress] = useState<string>();
+  const details = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("discovery");
   const [scope, setScope] = useState("all");
@@ -43,6 +48,26 @@ export function PoolMap({ pools }: { pools: MarketPool[] }) {
       return (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity) || a.rank - b.rank;
     });
   const selected = visible.find((pool) => pool.address === address) ?? visible[0];
+  const tiles = marketTiles(visible);
+  const capped = visible.filter((pool) => pool.base && pool.marketCapUsd !== null);
+  const uncapped = visible.filter((pool) => !pool.base || pool.marketCapUsd === null);
+
+  function poolDirectory(entries: MarketPool[]) {
+    return (
+      <ul className={styles.directory}>
+        {entries.map((pool) => (
+          <li key={pool.address}>
+            <button type="button" aria-pressed={selected?.address === pool.address} aria-controls="selected-pool"
+              onClick={() => { setAddress(pool.address); details.current?.focus({ preventScroll: true }); details.current?.scrollIntoView({ block: "nearest" }); }}>
+              <strong>{ticker(pool)}</strong>
+              <span>{pool.name}{pool.dex && ` · ${pool.dex}`}{isLongTail(pool) && " · Long tail"}</span>
+              <span className={styles.directoryMetrics}>{change(pool.change24h)} · {money(pool.marketCapUsd)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   return (
     <>
@@ -61,7 +86,7 @@ export function PoolMap({ pools }: { pools: MarketPool[] }) {
       </div>
       <p className={styles.hint}>Long-tail discovery prioritizes trending pools with reported liquidity below $1M.</p>
       <div className={styles.legend}>
-        <span>Tile width · 24h volume: under $100K / $100K–&lt;$1M / $1M+. Unavailable uses the smallest size.</span>
+        <span>Tile area reflects CoinGecko market cap. Color shows the pool’s 24h price change.</span>
         <ul aria-label="24-hour price change colors">
           {Object.entries(tones).map(([value, label]) => (
             <li key={value}><i aria-hidden="true" style={{ background: tileColors[value as keyof typeof tones] }} />{label}</li>
@@ -70,28 +95,37 @@ export function PoolMap({ pools }: { pools: MarketPool[] }) {
       </div>
       <div className={styles.mapHeader}>
         <p role="status">{visible.length} of {pools.length} pools</p>
-        <button type="button" className={styles.export} disabled={!visible.length}
-          onClick={() => setExportError(!exportMarketArt(visible))}>Export map artwork PNG</button>
+        <button type="button" className={styles.export} disabled={!tiles.length}
+          onClick={() => setExportError(!exportMarketArt(tiles))}>Export map artwork PNG</button>
       </div>
       {exportError && <p role="alert">PNG export is unavailable in this browser.</p>}
       {selected ? (
+        <>
         <div className={styles.explorer}>
-          <div className={styles.map} role="group" aria-label="Trending pools">
-            {visible.map((pool) => (
-              <button key={pool.address} type="button" aria-pressed={selected.address === pool.address}
-                onClick={() => setAddress(pool.address)} className={styles.tile}
-                style={{ "--tile-span": tileSpan(pool.volume24hUsd), "--tile-tone": tileColors[tileTone(pool.change24h)] } as CSSProperties}>
-                <span className={styles.rank}>#{pool.rank}{isLongTail(pool) && " · LONG TAIL"}</span>
-                <strong>{pool.name}</strong>
-                <span>{change(pool.change24h)} <small>· {money(pool.volume24hUsd)} vol.</small></span>
-              </button>
-            ))}
-          </div>
-          <section className={styles.details} aria-live="polite" aria-label="Selected pool">
+          {tiles.length ? <div className={styles.map} role="group" aria-label="Market cap treemap">
+            {tiles.map(({ id, x, y, width, height, value: pool }) => {
+              const tone = tileTone(pool.change24h);
+              return <button key={id} type="button" aria-pressed={selected.base?.address === id}
+                aria-controls="selected-pool" aria-label={`${ticker(pool)}, market cap ${money(pool.marketCapUsd)}, 24-hour change ${change(pool.change24h)}`}
+                title={`${ticker(pool)} · ${tokenPrice(pool.priceUsd)} · ${change(pool.change24h)} · cap ${money(pool.marketCapUsd)}`}
+                onClick={() => setAddress(pool.address)} className={styles.tile} data-direction={tone}
+                style={{ left: `${x / mapWidth * 100}%`, top: `${y / mapHeight * 100}%`,
+                  width: `${width / mapWidth * 100}%`, height: `${height / mapHeight * 100}%`,
+                  "--tile-tone": tileColors[tone] } as CSSProperties}>
+                <span className={styles.tileLabel} aria-hidden="true">
+                  <strong>{ticker(pool)}</strong>
+                  <span className={styles.tileChange}>{change(pool.change24h)}</span>
+                  <span className={styles.tileMetrics}>{tokenPrice(pool.priceUsd)}<br />Cap {money(pool.marketCapUsd)}</span>
+                </span>
+              </button>;
+            })}
+          </div> : <p className={styles.notice}>No weighted tiles in this view. Explore the matching pools below.</p>}
+          <section ref={details} id="selected-pool" tabIndex={-1} className={styles.details} aria-live="polite" aria-label="Selected pool">
             <p className="eyebrow">{selected.dex ?? "POOL DETAILS"}</p>
             <h2>{selected.name}</h2>
             <dl>
-              <dt>Base token price (USD)</dt><dd>{selected.priceUsd === null ? "Unavailable" : price.format(selected.priceUsd)}</dd>
+              <dt>Base token price (USD)</dt><dd>{tokenPrice(selected.priceUsd)}</dd>
+              <dt>Base token market cap</dt><dd>{money(selected.marketCapUsd)}</dd>
               <dt>Liquidity</dt><dd>{money(selected.liquidityUsd)}</dd>
               <dt>24h volume</dt><dd>{money(selected.volume24hUsd)}</dd>
               <dt>24h price change</dt><dd>{change(selected.change24h)}</dd>
@@ -103,6 +137,17 @@ export function PoolMap({ pools }: { pools: MarketPool[] }) {
             {selected.quote && <Link className={styles.worldLink} href={`/market/world/${selected.quote.address}`} prefetch={false}>Open quote token world</Link>}
           </section>
         </div>
+        {capped.length > 0 && <section className={styles.discovery} aria-label="Weighted pool directory">
+          <h2>Pool directory</h2>
+          <p>Browse every matching pool with market-cap data, including pools whose tokens have small tiles.</p>
+          {poolDirectory(capped)}
+        </section>}
+        {uncapped.length > 0 && <section className={styles.discovery} aria-label="Unweighted discovery">
+          <h2>Discovery · Market cap unavailable</h2>
+          <p>These pools have no usable cap or base-token identity for the weighted map.</p>
+          {poolDirectory(uncapped)}
+        </section>}
+        </>
       ) : <p className={styles.notice}>No pools match the current search and filters.</p>}
     </>
   );
