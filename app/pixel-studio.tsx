@@ -8,7 +8,7 @@ import {
 } from "./studio/pixel-data";
 import { Icon } from "./icons";
 import { activePixels } from "./studio/document";
-import { useStudioDrafts } from "./studio/use-studio-drafts";
+import { useStudioDrafts, type WorldDraft } from "./studio/use-studio-drafts";
 import { composite } from "./studio/layers";
 import { LayersPanel } from "./studio/layers-panel";
 import { drawShape, isShape, mirrorAxes, mirrorModes, shapeTools, strokeLine, type MirrorMode, type ShapeTool } from "./studio/drawing-tools";
@@ -65,7 +65,7 @@ function TouchButton({ onClick, ...props }: Omit<ComponentProps<"button">, "onCl
     }} />;
 }
 
-export default function PixelStudio({ pro = false }: { pro?: boolean }) {
+export default function PixelStudio({ pro = false, world }: { pro?: boolean; world?: WorldDraft }) {
   const CanvasAction = pro ? TouchButton : "button";
   const [tool, setTool] = useState<Tool>("Pencil");
   const [mirror, setMirror] = useState<MirrorMode>("off");
@@ -92,7 +92,7 @@ export default function PixelStudio({ pro = false }: { pro?: boolean }) {
   const stroke = useRef<Stroke | null>(null);
   const regionGesture = useRef<RegionDrag | null>(null);
   const activeGesture = useMemo(() => ({ get current() { return stroke.current || regionGesture.current; } }), []);
-  const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo, applyLayer, eraseVisible } = useStudioDrafts(activeGesture);
+  const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo, applyLayer, eraseVisible } = useStudioDrafts(activeGesture, world);
   const { current: doc, past, future } = draft;
   const current = activePixels(doc);
   const layer = doc.layers.find((item) => item.id === doc.activeLayerId)!;

@@ -30,12 +30,12 @@ export type DocumentHistory = {
   future: DocumentContent[];
 };
 
-export function documentId(size: Size) {
-  return `studio-${size}`;
+export function documentId(size: Size, scope = "") {
+  return scope ? `world-${scope}-${size}` : `studio-${size}`;
 }
 
-export function makeDocument(size: Size, pixels: Pixels): StudioDocument {
-  const id = documentId(size);
+export function makeDocument(size: Size, pixels: Pixels, scope = ""): StudioDocument {
+  const id = documentId(size, scope);
   const layerId = `${id}-base`;
   return {
     id, size, schemaVersion: documentSchema, revision: 0, activeLayerId: layerId,
@@ -43,9 +43,9 @@ export function makeDocument(size: Size, pixels: Pixels): StudioDocument {
   };
 }
 
-export function validateDocument(value: unknown, size: Size): StudioDocument {
+export function validateDocument(value: unknown, size: Size, scope = ""): StudioDocument {
   const doc = value as StudioDocument | null;
-  if (!doc || doc.id !== documentId(size) || !sizes.includes(doc.size) || doc.size !== size ||
+  if (!doc || doc.id !== documentId(size, scope) || !sizes.includes(doc.size) || doc.size !== size ||
     doc.schemaVersion !== documentSchema || !Number.isSafeInteger(doc.revision) || doc.revision < 0 ||
     !Array.isArray(doc.layers) || doc.layers.length === 0 || doc.layers.length > layerLimit ||
     !doc.layers.every((layer, index) => layer && typeof layer.id === "string" && !!layer.id &&

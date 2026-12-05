@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import Link from "next/link";
 import type { MarketPool, MarketToken } from "./model";
 import { exportMarketArt, isLongTail, tileColors, tileSpan, tileTone } from "./pixel-art";
 import styles from "./market.module.css";
@@ -98,6 +99,8 @@ export function PoolMap({ pools }: { pools: MarketPool[] }) {
               <dt>Base token</dt><dd><Token token={selected.base} /></dd>
               <dt>Quote token</dt><dd><Token token={selected.quote} /></dd>
             </dl>
+            {selected.base && <Link className={styles.worldLink} href={`/market/world/${selected.base.address}`} prefetch={false}>Open base token world</Link>}
+            {selected.quote && <Link className={styles.worldLink} href={`/market/world/${selected.quote.address}`} prefetch={false}>Open quote token world</Link>}
           </section>
         </div>
       ) : <p className={styles.notice}>No pools match the current search and filters.</p>}

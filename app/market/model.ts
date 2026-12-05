@@ -25,11 +25,11 @@ export type MarketWorld = {
 };
 
 type RecordValue = Record<string, unknown>;
-const record = (value: unknown): RecordValue =>
+export const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
-const label = (value: unknown) => typeof value === "string" ? value.trim().slice(0, 100) : "";
-const address = (value: unknown) => typeof value === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value) ? value : "";
-function number(value: unknown, signed = false) {
+export const label = (value: unknown) => typeof value === "string" ? value.trim().slice(0, 100) : "";
+export const address = (value: unknown) => typeof value === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value) ? value : "";
+export function number(value: unknown, signed = false) {
   const parsed = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
   return Number.isFinite(parsed) && (signed || parsed >= 0) ? parsed : null;
 }

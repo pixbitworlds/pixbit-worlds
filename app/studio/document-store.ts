@@ -1,5 +1,5 @@
 import { documentId, makeDocument, validateDocument, type StudioDocument } from "./document";
-import { loadDrafts, sizes, type Size } from "./pixel-data";
+import { loadDrafts, sizes, type Pixels, type Size } from "./pixel-data";
 
 const databaseName = "pixbit-worlds-studio";
 const databaseVersion = 1;
@@ -82,71 +82,71 @@ async function transaction<T>(
   }
 }
 
-export function openStudio(): Promise<StudioSession> {
+export function openStudio(scope = "", seed?: Record<Size, Pixels>): Promise<StudioSession> {
   return serialize(() => transaction([documents, preferences], "readwrite", async (tx) => {
     const store = tx.objectStore(documents);
     const settings = tx.objectStore(preferences);
     const [records, storedSize] = await Promise.all([
-      Promise.all(sizes.map((size) => requestResult(store.get(documentId(size))))),
-      requestResult(settings.get(selectedSize)),
+      Promise.all(sizes.map((size) => requestResult(store.get(documentId(size, scope))))),
+      requestResult(settings.get(scope ? `${selectedSize}:${scope}` : selectedSize)),
     ]);
-    const legacy = records.some((record) => record === undefined) || storedSize === undefined
+    const legacy = !scope && (records.some((record) => record === undefined) || storedSize === undefined)
       ? loadDrafts(localStorage)
       : undefined;
     const result = {} as Record<Size, StudioDocument>;
     sizes.forEach((size, index) => {
       if (records[index] !== undefined) {
-        result[size] = validateDocument(records[index], size);
+        result[size] = validateDocument(records[index], size, scope);
       } else {
-        const doc = makeDocument(size, legacy!.drafts[size]);
+        const doc = makeDocument(size, seed?.[size] ?? legacy!.drafts[size], scope);
         result[size] = doc;
         store.add(doc);
       }
     });
     const size = sizes.includes(storedSize) ? storedSize as Size : legacy?.size ?? 16;
-    if (storedSize === undefined) settings.add(size, selectedSize);
+    if (storedSize === undefined) settings.add(size, scope ? `${selectedSize}:${scope}` : selectedSize);
     return { documents: result, size };
   }));
 }
 
-export function readDocument(size: Size): Promise<StudioDocument> {
+export function readDocument(size: Size, scope = ""): Promise<StudioDocument> {
   return serialize(() => transaction([documents], "readonly", async (tx) =>
-    validateDocument(await requestResult(tx.objectStore(documents).get(documentId(size))), size)));
+    validateDocument(await requestResult(tx.objectStore(documents).get(documentId(size, scope))), size, scope)));
 }
 
-function writeDocument(doc: StudioDocument, expectedRevision: number): Promise<void> {
+function writeDocument(doc: StudioDocument, expectedRevision: number, scope: string): Promise<void> {
   return transaction([documents], "readwrite", async (tx) => {
     const store = tx.objectStore(documents);
-    const existing = validateDocument(await requestResult(store.get(doc.id)), doc.size);
+    const existing = validateDocument(await requestResult(store.get(doc.id)), doc.size, scope);
     if (existing.revision !== expectedRevision) throw new DraftConflict();
     if (doc.revision !== expectedRevision + 1) throw new Error("Invalid studio revision.");
-    store.put(validateDocument(doc, doc.size));
+    store.put(validateDocument(doc, doc.size, scope));
   });
 }
 
-export function documentWriter() {
+export function documentWriter(scope = "") {
   const failed = new Map<Size, unknown>();
   return (doc: StudioDocument, expectedRevision: number): Promise<void> => serialize(async () => {
     if (failed.has(doc.size)) throw failed.get(doc.size);
     try {
-      await writeDocument(doc, expectedRevision);
+      await writeDocument(doc, expectedRevision, scope);
     } catch (error) {
       failed.set(doc.size, error);
       throw error;
     }
-    localChanges.dispatchEvent(new CustomEvent("saved", { detail: doc.size }));
+    localChanges.dispatchEvent(new CustomEvent("saved", { detail: scope ? { scope, size: doc.size } : doc.size }));
     if (typeof BroadcastChannel !== "undefined") {
       try {
         const channel = new BroadcastChannel(changesChannel);
-        channel.postMessage(doc.size);
+        channel.postMessage(scope ? { scope, size: doc.size } : doc.size);
         channel.close();
       } catch { /* Another tab can refresh on focus. The transaction already committed. */ }
     }
   });
 }
 
-export function saveSelectedSize(size: Size): Promise<void> {
+export function saveSelectedSize(size: Size, scope = ""): Promise<void> {
   return serialize(() => transaction([preferences], "readwrite", async (tx) => {
-    tx.objectStore(preferences).put(size, selectedSize);
+    tx.objectStore(preferences).put(size, scope ? `${selectedSize}:${scope}` : selectedSize);
   }));
 }
