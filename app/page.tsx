@@ -75,6 +75,7 @@ export default function Home() {
                 <div><p className="eyebrow">Concept</p><h3>{name}</h3><p>{description}</p></div>
               </article>
             ))}</div>
+            <p className="market-entry"><Link className="button" href="/market" prefetch={false}>Explore Market World</Link></p>
           </div>
         </section>
 

@@ -1,0 +1,84 @@
+import { expect, test } from "@playwright/test";
+import { createMarketFeed, trendingUrl } from "../app/market/feed";
+import { marketWorld } from "../app/market/model";
+
+const poolAddress = "11111111111111111111111111111111";
+const tokenAddress = "So11111111111111111111111111111111111111112";
+const fixture = {
+  data: [{
+    type: "pool",
+    attributes: { address: poolAddress, name: "Test pool", reserve_in_usd: "1200.25",
+      volume_usd: { h24: 0 }, price_change_percentage: { h24: "-2.5" } },
+    relationships: { base_token: { data: { id: "base" } }, dex: { data: { id: "dex" } } },
+  }],
+  included: [
+    { id: "base", type: "token", attributes: { address: tokenAddress, name: "Wrapped SOL", symbol: "SOL", decimals: 9 } },
+    { id: "dex", type: "dex", attributes: { name: "Test DEX" } },
+  ],
+};
+
+test("market model normalizes pool and token metadata and rejects malformed data", () => {
+  const world = marketWorld({ ...fixture, data: [...fixture.data, ...fixture.data] }, 0);
+  expect(world.pools).toEqual([{
+    address: poolAddress, name: "Test pool", rank: 1, dex: "Test DEX", liquidityUsd: 1200.25,
+    volume24hUsd: 0, change24h: -2.5, quote: null,
+    base: { address: tokenAddress, name: "Wrapped SOL", symbol: "SOL", decimals: 9 },
+  }]);
+  expect(() => marketWorld({ data: [{ type: "pool", attributes: { address: "https://example.com" } }] }, 0)).toThrow();
+  expect(() => marketWorld(null, 0)).toThrow();
+});
+
+test("concurrent feed requests share one upstream call and serve the same cached snapshot", async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async (url, init) => {
+    calls++;
+    expect(url).toBe(trendingUrl);
+    expect(new Headers(init?.headers).get("x-cg-pro-api-key")).toBe("test-key");
+    expect(init?.redirect).toBe("error");
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+    return Response.json(fixture);
+  };
+  const feed = createMarketFeed("test-key", fetcher, () => 1);
+  const results = await Promise.all([feed(), feed(), feed()]);
+  expect(results.map((result) => result.status)).toEqual(["fresh", "fresh", "fresh"]);
+  expect(await feed()).toEqual(results[0]);
+  expect(calls).toBe(1);
+});
+
+test("rate-limit cooldown and stale expiry bound upstream retries", async () => {
+  let time = 0;
+  let calls = 0;
+  const feed = createMarketFeed("test-key", async () => ++calls === 1 ? Response.json(fixture)
+    : new Response(null, { status: 429, headers: { "Retry-After": "120" } }), () => time);
+  expect((await feed()).status).toBe("fresh");
+  time = 60_000;
+  expect((await feed()).status).toBe("stale");
+  time = 179_999;
+  expect((await feed()).status).toBe("stale");
+  expect(calls).toBe(2);
+  time = 180_000;
+  expect((await feed()).status).toBe("stale");
+  expect(calls).toBe(3);
+  time = 900_000;
+  expect(await feed()).toEqual({ status: "unavailable" });
+});
+
+test("missing credentials and timeout do not leak upstream errors", async () => {
+  let calls = 0;
+  const fail: typeof fetch = async () => { calls++; throw new DOMException("test", "TimeoutError"); };
+  expect(await createMarketFeed(undefined, fail)()).toEqual({ status: "unconfigured" });
+  expect(calls).toBe(0);
+  const feed = createMarketFeed("test-key", fail);
+  expect(await feed()).toEqual({ status: "unavailable" });
+  expect(await feed()).toEqual({ status: "unavailable" });
+  expect(calls).toBe(1);
+});
+
+test("market world is reachable from home with attribution and no mobile overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 691 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Explore Market World" }).click();
+  await expect(page.getByRole("heading", { name: "Market World" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "CoinGecko" })).toHaveAttribute("href", "https://www.coingecko.com/en/api");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
