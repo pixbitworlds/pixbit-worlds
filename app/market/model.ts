@@ -12,6 +12,7 @@ export type MarketPool = {
   dex: string | null;
   base: MarketToken | null;
   quote: MarketToken | null;
+  priceUsd: number | null;
   liquidityUsd: number | null;
   volume24hUsd: number | null;
   change24h: number | null;
@@ -67,11 +68,11 @@ export function marketWorld(payload: unknown, now: number): MarketWorld {
       address: poolAddress, name, rank: pools.length + 1,
       dex: dex?.type === "dex" ? label(record(dex.attributes).name) || null : null,
       base: token("base_token"), quote: token("quote_token"),
+      priceUsd: number(attrs.base_token_price_usd),
       liquidityUsd: number(attrs.reserve_in_usd),
       volume24hUsd: number(record(attrs.volume_usd).h24),
       change24h: number(record(attrs.price_change_percentage).h24, true),
     });
-    if (pools.length === 12) break;
   }
   if (body.data.length && !pools.length) throw new Error("No valid pools in the response");
   return { network: "solana", fetchedAt: new Date(now).toISOString(), pools };

@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { createMarketFeed, trendingUrl } from "../app/market/feed";
 import { marketWorld } from "../app/market/model";
+import { isLongTail, tileSpan, tileTone } from "../app/market/pixel-art";
 
 const poolAddress = "11111111111111111111111111111111";
 const tokenAddress = "So11111111111111111111111111111111111111112";
 const fixture = {
   data: [{
     type: "pool",
-    attributes: { address: poolAddress, name: "Test pool", reserve_in_usd: "1200.25",
+    attributes: { address: poolAddress, name: "Test pool", reserve_in_usd: "1200.25", base_token_price_usd: "0.0000025",
       volume_usd: { h24: 0 }, price_change_percentage: { h24: "-2.5" } },
     relationships: { base_token: { data: { id: "base" } }, dex: { data: { id: "dex" } } },
   }],
@@ -21,11 +22,19 @@ test("market model normalizes pool and token metadata and rejects malformed data
   const world = marketWorld({ ...fixture, data: [...fixture.data, ...fixture.data] }, 0);
   expect(world.pools).toEqual([{
     address: poolAddress, name: "Test pool", rank: 1, dex: "Test DEX", liquidityUsd: 1200.25,
-    volume24hUsd: 0, change24h: -2.5, quote: null,
+    volume24hUsd: 0, change24h: -2.5, quote: null, priceUsd: 0.0000025,
     base: { address: tokenAddress, name: "Wrapped SOL", symbol: "SOL", decimals: 9 },
   }]);
   expect(() => marketWorld({ data: [{ type: "pool", attributes: { address: "https://example.com" } }] }, 0)).toThrow();
   expect(() => marketWorld(null, 0)).toThrow();
+});
+
+test("market encoding preserves volume boundaries, unknowns and the liquidity definition", () => {
+  expect([null, 0, 99_999, 100_000, 999_999, 1_000_000].map(tileSpan)).toEqual([1, 1, 1, 2, 2, 3]);
+  expect([null, -1, 0, 1].map(tileTone)).toEqual(["unknown", "down", "flat", "up"]);
+  const [pool] = marketWorld(fixture, 0).pools;
+  expect([null, 0, 999_999, 1_000_000].map((liquidityUsd) => isLongTail({ ...pool, liquidityUsd })))
+    .toEqual([false, true, true, false]);
 });
 
 test("concurrent feed requests share one upstream call and serve the same cached snapshot", async () => {
