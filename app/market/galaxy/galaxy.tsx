@@ -9,9 +9,11 @@ import { galaxyFit, initialCamera, orbitPoint, placePlanets, zoomLimit } from ".
 import styles from "./galaxy.module.css";
 
 const cap = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact" });
+const coinLimits = [10, 25, 50] as const;
+const maxCoins = coinLimits[2];
 
 export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean }) {
-  const [count, setCount] = useState(50);
+  const [count, setCount] = useState<number>(coinLimits[0]);
   const [query, setQuery] = useState("");
   const [id, setId] = useState(global && coins.some((coin) => coin.id === "bitcoin") ? "bitcoin" : coins[0]?.id);
   const [labels, setLabels] = useState(true);
@@ -28,7 +30,8 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
   const angle = useRef(0);
   const redraw = useRef<() => void>(() => {});
   const layout = useMemo(() => placePlanets(coins, global, portrait), [coins, global, portrait]);
-  const visible = coins.slice(0, count);
+  const pinned = count === maxCoins ? coins.slice(maxCoins).find((coin) => coin.id === id) : undefined;
+  const visible = pinned ? [...coins.slice(0, count - 1), pinned] : coins.slice(0, count);
   const visibleIds = new Set(visible.map((coin) => coin.id));
   const planets = layout.filter((planet) => visibleIds.has(planet.coin.id));
   const selected = visible.find((coin) => coin.id === id) ?? visible[0];
@@ -56,7 +59,7 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
 
   function focusCoin(coin: GalaxyCoin) {
     const index = coins.indexOf(coin);
-    if (index >= count) setCount(index < 100 ? 100 : 200);
+    if (index >= count) setCount(coinLimits.find((limit) => index < limit) ?? maxCoins);
     setId(coin.id);
     setQuery("");
     const planet = layout.find(({ coin: plotted }) => plotted.id === coin.id);
@@ -109,7 +112,7 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
           camera.current = { ...initialCamera };
           redraw.current();
         }}>
-          {[50, 100, 200].map((limit) => <option key={limit}>{limit}</option>)}
+          {coinLimits.map((limit) => <option key={limit}>{limit}</option>)}
         </select></label>
         <div className={styles.actions} aria-label="Camera controls" role="group">
           <button type="button" aria-label="Zoom in" onClick={() => zoom(1.25)}>+</button>

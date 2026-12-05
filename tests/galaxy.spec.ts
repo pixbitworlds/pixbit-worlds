@@ -97,8 +97,11 @@ for (const width of [1440, 390]) {
       const status = page.getByRole("status").filter({ hasText: "coins loaded" });
       const details = page.getByRole("complementary", { name: "Selected coin" });
       await expect(details.getByRole("heading", { name: "Bitcoin", exact: true })).toBeVisible();
-      for (const count of [50, 100, 200]) {
-        await page.getByLabel("Coin limit").selectOption(String(count));
+      const limit = page.getByLabel("Coin limit");
+      await expect(limit).toHaveValue("10");
+      expect(await limit.locator("option").allTextContents()).toEqual(["10", "25", "50"]);
+      for (const count of [10, 25, 50]) {
+        await limit.selectOption(String(count));
         await expect(status).toHaveText(new RegExp(`^${count} of ${count} coins loaded`));
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
