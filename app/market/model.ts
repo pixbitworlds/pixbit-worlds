@@ -3,7 +3,17 @@ export type MarketToken = {
   name: string;
   symbol: string;
   decimals: number | null;
+  logoUrl?: string;
 };
+
+export function coinLogo(value: unknown): string | undefined {
+  if (typeof value !== "string") return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && ["coin-images.coingecko.com", "assets.coingecko.com"].includes(url.host) &&
+      url.pathname.startsWith("/coins/images/") && !url.username && !url.password) return url.href;
+  } catch { /* Invalid upstream logo. */ }
+}
 
 export type MarketPool = {
   address: string;
@@ -59,9 +69,11 @@ export function marketWorld(payload: unknown, now: number): MarketWorld {
       const tokenAddress = address(attrs.address);
       if (item?.type !== "token" || !tokenAddress) return null;
       const decimals = number(attrs.decimals);
+      const logoUrl = coinLogo(attrs.image_url);
       return {
         address: tokenAddress, name: label(attrs.name), symbol: label(attrs.symbol),
         decimals: decimals !== null && Number.isInteger(decimals) && decimals <= 255 ? decimals : null,
+        ...(logoUrl && { logoUrl }),
       };
     };
     const dex = related("dex");

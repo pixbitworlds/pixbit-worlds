@@ -12,6 +12,14 @@ The treemap uses the existing Solana trending-pools snapshot. A tile represents 
 
 Set `PLAYWRIGHT_LIVE_MARKET=1` when running the regression suite against a working CoinGecko feed to include the live browser cases. Geometry and normalization tests run independently of live API access.
 
+## PIXBIT Galaxy
+
+`/market` opens Global Galaxy. One CoinGecko Pro `/coins/markets` page of up to 200 USD market records is cached on the server and sliced client-side for the 50, 100, and 200 limits. The route shares the existing 60-second cache, 15-minute stale fallback, request timeout, and upstream rate-limit handling. Change the limit or search without making another API request.
+
+`/market?scope=solana` uses the existing Solana pool snapshot, filters to Long Tail pools, and plots one entry per base mint. `/market?scope=treemap` opens the existing pool treemap. Global coin data and Solana pool data are kept separate.
+
+Galaxy lays out eligible coins once for the snapshot. Radius is proportional to the square root of market cap, and deterministic placement keeps the disks apart. Missing or invalid caps are available through search and the unplotted list. Orbit guides and paths are decorative. Only supported Solana mint links open token worlds. The canvas redraws on changes or while Auto Orbit is active, and pauses when the document is hidden.
+
 ## Market to Art
 
 - Artwork edits are stored in IndexedDB on the current browser and device. Each mint and canvas size has its own draft. Pixel Studio and Studio Pro retain their existing shared drafts.

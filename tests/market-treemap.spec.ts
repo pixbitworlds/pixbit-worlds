@@ -44,7 +44,7 @@ for (const width of [1440, 768, 390, 320]) {
       test.skip(process.env.PLAYWRIGHT_LIVE_MARKET !== "1", "Requires a live CoinGecko market feed");
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.name));
-      await page.goto("/market");
+      await page.goto("/market?scope=treemap");
       const map = page.getByRole("group", { name: "Market cap treemap" });
       await expect(map).toBeVisible();
       await expect(page.locator("time")).toBeVisible();

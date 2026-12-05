@@ -68,7 +68,7 @@ test("concurrent feed requests share one upstream call and serve the same cached
   const feed = createMarketFeed("test-key", fetcher, () => 1);
   const results = await Promise.all([feed(), feed(), feed()]);
   expect(results.map((result) => result.status)).toEqual(["fresh", "fresh", "fresh"]);
-  expect(await feed()).toEqual(results[0]);
+  expect(await feed()).toEqual({ ...results[0], status: "cached" });
   expect(calls).toBe(1);
 });
 
@@ -105,7 +105,7 @@ test("market world is reachable from home with attribution and no mobile overflo
   await page.setViewportSize({ width: 360, height: 691 });
   await page.goto("/");
   await page.getByRole("link", { name: "Explore Market World" }).click();
-  await expect(page.getByRole("heading", { name: "Market World" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "PIXBIT Galaxy" })).toBeVisible();
   await expect(page.getByRole("link", { name: "CoinGecko" })).toHaveAttribute("href", "https://www.coingecko.com/en/api");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
