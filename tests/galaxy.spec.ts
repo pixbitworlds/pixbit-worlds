@@ -91,7 +91,7 @@ for (const width of [1440, 390]) {
       test.skip(process.env.PLAYWRIGHT_LIVE_MARKET !== "1", "Requires a live CoinGecko feed");
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.name));
-      await page.goto("/market");
+      await page.goto("/market?scope=galaxy");
       const canvas = page.getByLabel(/^Galaxy map/);
       await expect(canvas).toBeVisible();
       const status = page.getByRole("status").filter({ hasText: "coins loaded" });

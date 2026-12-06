@@ -105,7 +105,7 @@ test("market world is reachable from home with attribution and no mobile overflo
   await page.setViewportSize({ width: 360, height: 691 });
   await page.goto("/");
   await page.getByRole("link", { name: "Explore Market World" }).click();
-  await expect(page.getByRole("heading", { name: "PIXBIT Galaxy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pixel Market" })).toBeVisible();
   await expect(page.getByRole("link", { name: "CoinGecko" })).toHaveAttribute("href", "https://www.coingecko.com/en/api");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

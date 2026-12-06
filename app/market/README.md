@@ -14,7 +14,7 @@ Set `PLAYWRIGHT_LIVE_MARKET=1` when running the regression suite against a worki
 
 ## PIXBIT Galaxy
 
-`/market` opens Global Galaxy. One CoinGecko Pro `/coins/markets` page of up to 200 USD market records is cached on the server. The display defaults to 10 coins and can show 25 or 50. Search covers the cached snapshot. Selecting a coin ranked below the first 50 uses the final display slot. The route shares the existing 60-second cache, 15-minute stale fallback, request timeout, and upstream rate-limit handling. Changing the limit or searching uses the same snapshot.
+`/market` opens Pixel Market. Its treemap uses positive market caps for card area. Every shown coin is available in the directory, and the pixel landscapes are decorative. `/market?scope=galaxy` opens Global Galaxy. Both views use the same cached CoinGecko Pro `/coins/markets` page of up to 200 USD market records and offer 10, 25, or 50 coins, defaulting to 10. Galaxy search covers the cached snapshot. Selecting a coin ranked below the first 50 uses the final display slot. The route shares the existing 60-second cache, 15-minute stale fallback, request timeout, and upstream rate-limit handling.
 
 `/market?scope=solana` uses the existing Solana pool snapshot, filters to Long Tail pools, and plots one entry per base mint. `/market?scope=treemap` opens the existing pool treemap. Global coin data and Solana pool data are kept separate.
 

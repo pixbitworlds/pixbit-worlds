@@ -53,7 +53,7 @@ function CoinLogo({ coin }: { coin: GalaxyCoin }) {
   return coin.logo ? <span className={styles.coinLogo} aria-hidden="true" style={{ backgroundImage: `url("${coin.logo}")` }} /> : null;
 }
 
-function SelectedToken({ selected }: { selected: GalaxyCoin }) {
+export function SelectedToken({ selected }: { selected: GalaxyCoin }) {
   return <aside aria-label="Selected coin" aria-live="polite" className={styles.details}>
     <p className={styles.detailLabel}>Selected Token</p>
     <p className={styles.symbol}><CoinLogo coin={selected} />{selected.symbol}</p>
