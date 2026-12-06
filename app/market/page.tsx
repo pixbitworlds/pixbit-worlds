@@ -43,7 +43,10 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
           : snapshot?.coins.length ? mode === "pixel" ? <PixelMarket coins={snapshot.coins} />
             : <Galaxy key={mode} coins={snapshot.coins} global={isGlobal} />
             : <p>No coins in this snapshot.</p>}
-      <p className={styles.attribution}>Market data by <a href="https://www.coingecko.com/en/api">CoinGecko</a>.</p>
+      <p className={styles.attribution}>
+        {isGlobal ? <>Powered by <a href="https://www.coingecko.com/en/api/">CoinGecko API</a></>
+          : <>On-chain data provided by <a href="https://www.geckoterminal.com">GeckoTerminal</a></>}.
+      </p>
     </main>
   );
 }

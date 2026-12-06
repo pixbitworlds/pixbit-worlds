@@ -8,3 +8,4 @@
 *.pem
 *.key
 npm-debug.log*
+!.env.example

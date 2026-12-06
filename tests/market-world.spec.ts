@@ -106,6 +106,11 @@ test("market world is reachable from home with attribution and no mobile overflo
   await page.goto("/");
   await page.getByRole("link", { name: "Explore Market World" }).click();
   await expect(page.getByRole("heading", { name: "Pixel Market" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "CoinGecko" })).toHaveAttribute("href", "https://www.coingecko.com/en/api");
+  await expect(page.getByRole("link", { name: "CoinGecko API", exact: true })).toHaveAttribute("href", "https://www.coingecko.com/en/api/");
+  for (const path of ["/market?scope=solana", "/market?scope=treemap", "/market/world/So11111111111111111111111111111111111111112"]) {
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: "GeckoTerminal", exact: true })).toHaveAttribute("href", "https://www.geckoterminal.com");
+  }
+  await page.goto("/market");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

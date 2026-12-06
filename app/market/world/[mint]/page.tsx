@@ -36,7 +36,7 @@ export default async function TokenWorld({ params }: { params: Promise<{ mint: s
           </>
         ) : <p>CoinGecko data is unavailable for this mint. You can still customize the local canvas.</p>}
         <p>Drafts save on this device. Share this page to open the same token world on another device. Export PNG to share your artwork.</p>
-        <p className={styles.attribution}>Market data by <a href="https://www.coingecko.com/en/api">CoinGecko</a>.</p>
+        <p className={styles.attribution}>On-chain data provided by <a href="https://www.geckoterminal.com">GeckoTerminal</a>.</p>
       </header>
       <WorldEditor key={`studio:${mint}`} mint={mint} volume={token?.volume ?? null} liquidity={token?.liquidity ?? null} />
       <CollaborativeWorld key={`collab:${mint}`} mint={mint} />
