@@ -28,7 +28,7 @@ The app reads Solana on-chain DEX pool and token data through CoinGecko's on-cha
 
 ## Release and QA
 
-Use `npm run build` for the standard Turbopack production build, then `npm start`. Baseline `f603173` passed **114/114** Edge regressions, TypeScript, ESLint, and the standard build. An alternate `next build --webpack` attempt failed while prerendering `/_global-error`. The cause remains unverified.
+Use `npm run build` for the standard Turbopack production build, then `npm start`. Release validation on the `524c1fd` checkpoint with the Token World attribution test updated passed **114/114** Edge regressions against the local production build with live CoinGecko data. TypeScript and ESLint also passed. An alternate `next build --webpack` attempt failed while prerendering `/_global-error`. The cause remains unverified.
 
 Complimentary CoinGecko Analyst access ends **December 31, 2026**. Continued live data requires valid API access after expiry. [Official hackathon access terms](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/)
 

@@ -13,6 +13,8 @@ PIXBIT WORLDS gives crypto-curious users a visual way to explore markets and dis
 
 ## Deployment checklist
 
+Local release validation passed **114/114** Edge regressions on the Turbopack production build with live CoinGecko data. The five targeted Token World and shared-board tests passed. A separate browser check confirmed a live token price and disabled placement without sending signup or placement requests. The hosted smoke test remains pending.
+
 - [ ] Verify attribution on the deployed site. Pixel Market and Global Galaxy link to CoinGecko API. Solana Long Tail, Solana Treemap and token worlds link to GeckoTerminal. [Official attribution guide](https://brand.coingecko.com/resources/attribution-guide)
 - [ ] After approval, use a Node.js host that supports server-rendered Next.js. Install from the lockfile with `npm ci`, build with `npm run build` and serve with `npm start`. The alternate webpack build failed at `/_global-error`. Use the verified Turbopack path.
 - [ ] Set the CoinGecko Pro key in the host's server environment. Add the existing public Supabase URL and publishable key only if the read-only board is included. Leave Turnstile unset, verify placement stays disabled, and avoid database changes.

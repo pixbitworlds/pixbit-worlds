@@ -29,7 +29,9 @@ test("guest world edits and PNG stay separate from other mints and Studio", asyn
   await page.goto(world(sol));
   await ready();
   await expect(page.getByText(sol, { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "CoinGecko" })).toBeVisible();
+  const attribution = page.getByRole("link", { name: "GeckoTerminal", exact: true });
+  await expect(attribution).toBeVisible();
+  await expect(attribution).toHaveAttribute("href", "https://www.geckoterminal.com");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   const template = await pixels();
   await canvas.click({ position: { x: 4, y: 4 } });
