@@ -3,6 +3,8 @@
 .toolbar label { display: flex; align-items: center; gap: .55rem; color: #fff; }
 .toolbar select { min-height: 44px; color: #fff; background: #17110c; border: 1px solid #986222; padding: .25rem .5rem; }
 .toolbar p, .legend { font-size: .85rem; color: var(--muted); }
+/* Keep the counter on the same flex row before and after Space Grotesk loads. */
+.toolbar p { min-inline-size: min(100%, 13.75rem); }
 .explorer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem); align-items: start; gap: .8rem; }
 .mapSection { min-width: 0; }
 .board { position: relative; aspect-ratio: 3 / 2; background: #000; outline: 1px solid #59442f; }

@@ -4,12 +4,23 @@
 .galaxyWorld h1 { font-size: clamp(1.65rem, 5vw, 3.2rem); }
 .marketViews { display: flex; flex-wrap: wrap; gap: .45rem; }
 .marketViews a { min-height: 44px; padding: .55rem .7rem; border: 1px solid var(--line); font-size: .9rem; }
+/* Preserve Pixel Market's loaded-font wrap points while the fallback font is visible. */
+.marketViews:has([href="/market"][aria-current="page"]) a { min-inline-size: min(100%, var(--market-link-width)); }
+.marketViews a[href="/market"] { --market-link-width: 6.8rem; }
+.marketViews a[href="/market?scope=galaxy"] { --market-link-width: 7.38rem; }
+.marketViews a[href="/market?scope=solana"] { --market-link-width: 8.47rem; }
+.marketViews a[href="/market?scope=treemap"] { --market-link-width: 8.37rem; }
+.marketViews a[href^="/market/world/"] { --market-link-width: 12.47rem; }
 .marketViews :is(a:hover, a[aria-current="page"]) { color: var(--accent); border-color: var(--accent); }
 .timestamp, .attribution { color: var(--muted); font-size: .9rem; }
 .timestamp { margin: 1.5rem 0 .6rem; }
 .galaxyWorld .timestamp { margin: .65rem 0 .5rem; }
 .timestamp strong { color: #f7931a; }
 .timestamp[data-stale="true"] strong { color: #ffbe8b; }
+@media (max-width: 375px) {
+  /* Keep the timestamp on its own line for every snapshot label. */
+  .marketViews:has([href="/market"][aria-current="page"]) + .timestamp span { display: block; }
+}
 .attribution { margin-top: 1.5rem; }
 .attribution a { color: var(--accent); text-decoration: underline; }
 .notice { margin-top: 1.5rem; border: 1px solid var(--line); padding: 1rem; }
