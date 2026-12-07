@@ -113,15 +113,26 @@
   .toolbar :is(button, select), .directory summary { min-height: 44px; }
 }
 @media (max-width: 540px) {
+  .drawer {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-height: min(75dvh, calc(100dvh - env(safe-area-inset-top)));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+  }
+  .drawer aside { padding: .85rem .85rem calc(3.4rem + env(safe-area-inset-bottom)); }
+  .close { top: auto; bottom: max(.25rem, env(safe-area-inset-bottom)); right: max(.25rem, env(safe-area-inset-right)); }
+  .card:not([data-coin="bitcoin"]) .price { overflow: visible; text-overflow: unset; white-space: normal; font-family: var(--font-sans); font-size: .95rem; line-height: 1.15; }
+  .card:not([data-coin="bitcoin"]) .landscape { height: 36%; }
   .toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .modes { grid-column: 1 / -1; }
   .toolbar p { min-width: 0; }
   .featured, .ranked { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .featured .card[data-coin="bitcoin"] { grid-column: 1 / -1; min-height: 164px; }
-  .featured .card { min-height: 108px; }
+  .featured .card { min-height: 128px; }
   .featured .ticker, .featured .card:not([data-coin]) .ticker { font-size: .95rem; }
   .featured .card[data-coin="bitcoin"] .ticker { font-size: clamp(1.65rem, 7vw, 2.2rem); }
-  .ranked { grid-auto-rows: 96px; }
+  .ranked { grid-auto-rows: minmax(118px, auto); }
   .ranked .card:nth-child(n):last-child { grid-column: auto; }
   .ranked .card:nth-child(odd):last-child { grid-column: span 2; }
   .cardInfo { grid-template: auto auto / auto minmax(0, 1fr); gap: .15rem .35rem; }

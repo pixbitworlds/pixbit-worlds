@@ -4,6 +4,7 @@ export type View = {
   planets: Planet[];
   selected: string;
   labels: boolean;
+  focusedLabels?: boolean;
   paths: boolean;
   orbits: boolean;
   auto: boolean;
@@ -238,7 +239,8 @@ export function drawGalaxy(
       ctx.arc(x, y, r + 4 / scale, Math.PI - .26, Math.PI + .26);
       ctx.stroke();
     }
-    if (view.labels && (selected || disk >= 4)) onscreen.push({ coin, sx, sy, disk, selected, tone });
+    const focus = !view.labels && view.focusedLabels && (selected || coin.id === "bitcoin");
+    if ((view.labels && (selected || disk >= 4)) || focus) onscreen.push({ coin, sx, sy, disk, selected, tone });
   }
   ctx.restore();
 
@@ -249,7 +251,8 @@ export function drawGalaxy(
   ctx.textBaseline = "middle";
   ctx.font = "bold 11px monospace";
   for (const { coin, sx, sy, disk, selected, tone } of onscreen) {
-    if (!selected && disk < 8 && view.camera.zoom < 2) continue;
+    const keepFocus = !view.labels && view.focusedLabels && (selected || coin.id === "bitcoin");
+    if (!keepFocus && !selected && disk < 8 && view.camera.zoom < 2) continue;
     const symbol = coin.symbol.slice(0, 12);
     const price = coin.price === null ? "Price N/A" : priceFormat.format(coin.price);
     const move = coin.change === null ? "Change N/A" : changeFormat.format(coin.change) + "%";

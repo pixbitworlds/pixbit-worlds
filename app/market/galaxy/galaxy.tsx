@@ -14,7 +14,9 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
   const [count, setCount] = useState<number>(coinLimits[0]);
   const [query, setQuery] = useState("");
   const [id, setId] = useState(global && coins.some((coin) => coin.id === "bitcoin") ? "bitcoin" : coins[0]?.id);
-  const [labels, setLabels] = useState(true);
+  const [labelChoice, setLabelChoice] = useState<"auto" | "all" | "off">("auto");
+  const [narrowMap, setNarrowMap] = useState(false);
+  const labels = labelChoice === "all" || (labelChoice === "auto" && !narrowMap);
   const [paths, setPaths] = useState(false);
   const [orbits, setOrbits] = useState(true);
   const [auto, setAuto] = useState(false);
@@ -40,17 +42,20 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const narrow = matchMedia("(max-width: 780px)");
+    const compact = matchMedia("(max-width: 400px)");
     const preferences = () => setReduce(media.matches);
-    const resize = () => setPortrait(narrow.matches);
+    const resize = () => { setPortrait(narrow.matches); setNarrowMap(compact.matches); };
     const fullscreen = () => setFull(document.fullscreenElement === section.current);
     media.addEventListener("change", preferences);
     narrow.addEventListener("change", resize);
+    compact.addEventListener("change", resize);
     document.addEventListener("fullscreenchange", fullscreen);
     preferences();
     resize();
     return () => {
       media.removeEventListener("change", preferences);
       narrow.removeEventListener("change", resize);
+      compact.removeEventListener("change", resize);
       document.removeEventListener("fullscreenchange", fullscreen);
     };
   }, []);
@@ -125,13 +130,13 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
         </div>
         <div className={styles.options} aria-label="Galaxy display options" role="group">
           <label><input type="checkbox" checked={auto && !reduce} disabled={reduce} onChange={(event) => setAuto(event.target.checked)} />Auto Orbit</label>
-          <label><input type="checkbox" checked={labels} onChange={(event) => setLabels(event.target.checked)} />Labels</label>
+          <label><input type="checkbox" checked={labels} onChange={(event) => setLabelChoice(event.target.checked ? "all" : "off")} />Labels</label>
           <label><input type="checkbox" checked={paths} onChange={(event) => setPaths(event.target.checked)} />Paths</label>
           <label><input type="checkbox" checked={orbits} onChange={(event) => setOrbits(event.target.checked)} />Orbits</label>
           <span role="status">{visible.length} of {count} coins loaded · {planets.length} plotted</span>
         </div>
         <div className={styles.stage} ref={stage}>
-          <GalaxyCanvas view={{ planets, global, portrait, selected: selected?.id ?? "", labels, paths, orbits, auto: auto && !reduce }}
+          <GalaxyCanvas view={{ planets, global, portrait, selected: selected?.id ?? "", labels, focusedLabels: narrowMap && !labels, paths, orbits, auto: auto && !reduce }}
             onPick={setId} cameraRef={camera} invalidateRef={redraw} angle={angle} />
         </div>
         <p className={styles.legend}>Disk area represents market cap. Green is up, red is down, slate is flat, and muted violet means change unavailable.{global && " The orange Bitcoin sun is a reference point."} Orbits and paths are decorative.</p>

@@ -456,4 +456,27 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
   .studio-top, .studio-bottom { padding: .35rem .55rem; gap: .35rem; }
   .studio-top .studio-group { min-width: 0; flex-wrap: wrap; }
   .studio .studio-top button, .studio .studio-top select { min-height: 36px; }
+  .studio-page-heading { display: none; }
+}
+
+@media (max-width: 730px) and (orientation: portrait) {
+  .studio-page-heading p { display: none; }
+  .studio-page-heading { margin-bottom: .35rem; }
+  .studio { display: flex; flex-direction: column; }
+  .studio-body { display: contents; }
+  .studio-stage { order: 1; width: 100%; height: auto; aspect-ratio: 1; }
+  .studio-controls { order: 2; }
+  .studio-top { order: 3; }
+  .studio-pro .preview-panel { order: 4; }
+  .studio-bottom { order: 5; }
+  .studio-pro .tool-panel { display: flex; flex-direction: column; }
+  .studio-pro .tool-panel > h3:first-of-type { order: -2; }
+  .studio-pro .tool-group { order: -1; }
+  .studio .swatches { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+  .studio .swatch, .studio-pro .studio-controls .swatch { min-width: 44px; min-height: 44px; }
+  .studio-pro .zoom-controls button { min-width: 44px; min-height: 44px; }
+}
+
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
+  .studio-pro .studio-controls :is(button, select, .swatch) { min-height: 44px; min-width: 44px; }
 }

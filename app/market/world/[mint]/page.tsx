@@ -5,6 +5,7 @@ import { CollaborativeWorld } from "../../collab/collaborative-world";
 import { address } from "../../model";
 import { readWorldToken } from "../../token-feed";
 import styles from "../../market.module.css";
+import { MintAddress } from "../mint-address";
 import { WorldEditor } from "../world-editor";
 
 export const metadata = { title: "Token World | PIXBIT WORLDS" };
@@ -23,7 +24,7 @@ export default async function TokenWorld({ params }: { params: Promise<{ mint: s
       <header className={styles.worldIntro}>
         <Link className={`button ${styles.backToMarket}`} href="/market" prefetch={false}><span aria-hidden="true">←</span> Back to Market</Link>
         <h1>{name} World</h1>
-        <p>Solana mint <code>{mint}</code></p>
+        <MintAddress mint={mint} />
         {token ? (
           <>
             <dl className={styles.worldStats}>

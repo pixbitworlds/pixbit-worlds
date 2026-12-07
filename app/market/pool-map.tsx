@@ -108,7 +108,7 @@ export function PoolMap({ pools }: { pools: MarketPool[] }) {
               return <button key={id} type="button" aria-pressed={selected.base?.address === id}
                 aria-controls="selected-pool" aria-label={`${ticker(pool)}, market cap ${money(pool.marketCapUsd)}, 24-hour change ${change(pool.change24h)}`}
                 title={`${ticker(pool)} · ${tokenPrice(pool.priceUsd)} · ${change(pool.change24h)} · cap ${money(pool.marketCapUsd)}`}
-                onClick={() => setAddress(pool.address)} className={styles.tile} data-direction={tone}
+                onClick={() => { setAddress(pool.address); details.current?.scrollIntoView({ block: "nearest" }); }} className={styles.tile} data-direction={tone}
                 style={{ left: `${x / mapWidth * 100}%`, top: `${y / mapHeight * 100}%`,
                   width: `${width / mapWidth * 100}%`, height: `${height / mapHeight * 100}%`,
                   "--tile-tone": tileColors[tone] } as CSSProperties}>
