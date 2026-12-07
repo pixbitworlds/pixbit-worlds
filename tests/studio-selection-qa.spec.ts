@@ -156,6 +156,7 @@ test("QA 07–16, 20–23: keyboard, RGBA, preview, history, PNG and persisted r
   await check(page, [70], true);
   expect(await persisted(page)).toEqual(cut);
 
+  await page.getByLabel("Export scale").selectOption("1");
   const downloading = page.waitForEvent("download");
   await button(page, "Export PNG").click();
   const stream = await (await downloading).createReadStream();
@@ -294,6 +295,7 @@ test("QA 28–29: mobile touch and guest workflow", async ({ browser }, info) =>
     await check(page, [68, 70]);
     await saved(page);
     await page.screenshot({ path: ".local-tools/qa-v033/mobile.png", fullPage: true });
+    await page.getByLabel("Export scale").selectOption("1");
     const downloading = page.waitForEvent("download", { timeout: 7000 });
     await tap("Export PNG");
     expect((await downloading).suggestedFilename()).toBe("pixbit-32x32.png");

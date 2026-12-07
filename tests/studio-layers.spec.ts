@@ -109,6 +109,7 @@ test("layer actions, active editing, live stroke and PNG share one composite", a
   await expect.poll(() => pixels(preview(page))).toEqual(await pixels(art(page)));
   await button(page, "Hide Layer").click();
 
+  await page.getByLabel("Export scale").selectOption("1");
   const download = page.waitForEvent("download");
   await button(page, "Export PNG").click();
   const data = await readFile((await (await download).path())!);

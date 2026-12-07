@@ -79,6 +79,7 @@ test("desktop move, clipboard, delete, Escape, PNG and saved draft", async ({ pa
   await button(page, "Paste").click();
   await drag(page, [3, 2], [40, 2]);
   await expect.poll(() => pixels(page)).toEqual([94]);
+  await page.getByLabel("Export scale").selectOption("1");
   const pendingDownload = page.waitForEvent("download");
   await button(page, "Export PNG").click();
   const download = await pendingDownload;

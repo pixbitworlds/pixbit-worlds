@@ -45,7 +45,7 @@ test("guest world edits and PNG stay separate from other mints and Studio", asyn
   await page.getByRole("button", { name: "Export PNG", exact: true }).click();
   const png = await readFile((await (await pending).path())!);
   expect(png.subarray(1, 4).toString()).toBe("PNG");
-  expect(png.readUInt32BE(16)).toBe(16);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 1024]);
 
   await page.goto(world(usdc));
   await ready();

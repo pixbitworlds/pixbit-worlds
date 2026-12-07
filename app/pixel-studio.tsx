@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  blank, canvasPoint, decodePng, flood, fromHex,
-  paint, palette, sizes, stamp, toHex,
+  blank, canvasPoint, decodePng, exportScales, flood, fromHex, maxExportEdge,
+  paint, palette, scalePixels, sizes, stamp, standardExportScale, toHex,
   type Pixels, type Point, type Size,
 } from "./studio/pixel-data";
 import { Icon } from "./icons";
@@ -76,6 +76,7 @@ export default function PixelStudio({ pro = false, world }: { pro?: boolean; wor
   const [pan, setPan] = useState(false);
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState("");
+  const [exportScale, setExportScale] = useState(standardExportScale(16));
   const [cursor, setCursor] = useState<Point | null>(null);
   const [panel, setPanel] = useState<"Tools" | "Draw" | "Layers" | "Preview">("Tools");
   const [drawing, setDrawing] = useState(false);
@@ -93,6 +94,13 @@ export default function PixelStudio({ pro = false, world }: { pro?: boolean; wor
   const regionGesture = useRef<RegionDrag | null>(null);
   const activeGesture = useMemo(() => ({ get current() { return stroke.current || regionGesture.current; } }), []);
   const { size, ready, draft, storageState, storageNotice, changeSize, commit, undo, redo, applyLayer, eraseVisible } = useStudioDrafts(activeGesture, world);
+  const [scaleSize, setScaleSize] = useState(size);
+  let activeScale = exportScale;
+  if (size !== scaleSize) {
+    activeScale = standardExportScale(size);
+    setScaleSize(size);
+    setExportScale(activeScale);
+  }
   const { current: doc, past, future } = draft;
   const current = activePixels(doc);
   const layer = doc.layers.find((item) => item.id === doc.activeLayerId)!;
@@ -368,15 +376,17 @@ export default function PixelStudio({ pro = false, world }: { pro?: boolean; wor
   }
 
   function exportPng() {
+    const scale = size * activeScale <= maxExportEdge ? activeScale : standardExportScale(size);
+    const edge = size * scale;
     const output = document.createElement("canvas");
-    output.width = output.height = size;
-    paint(output, image, size);
+    output.width = output.height = edge;
+    paint(output, scalePixels(image, size, scale), edge);
     output.toBlob((blob) => {
       if (!blob) { setNotice("PNG export failed."); return; }
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `pixbit-${size}x${size}.png`;
+      link.download = scale === 1 ? `pixbit-${size}x${size}.png` : `pixbit-${size}x${size}@${scale}.png`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice("PNG exported.");
@@ -503,6 +513,15 @@ export default function PixelStudio({ pro = false, world }: { pro?: boolean; wor
             }} />
             <button type="button" disabled={!ready || locked || !layer.visible} onClick={() => upload.current?.click()}>Import PNG</button>
           </>}
+          <select aria-label="Export scale" value={activeScale} disabled={!ready} onChange={(event) => {
+            const scale = Number(event.target.value) as (typeof exportScales)[number];
+            if (exportScales.includes(scale) && size * scale <= maxExportEdge) setExportScale(scale);
+          }}>
+            <option value={1}>Original</option>
+            {exportScales.filter((scale) => scale !== 1).map((scale) => (
+              <option key={scale} value={scale} disabled={size * scale > maxExportEdge}>{scale}x</option>
+            ))}
+          </select>
           <CanvasAction type="button" className="export" disabled={!ready} onClick={exportPng}>Export PNG</CanvasAction>
           {pro && <button type="button" aria-pressed={full} onClick={toggleFull}>{full ? "Exit fullscreen" : "Fullscreen"}</button>}
         </div>

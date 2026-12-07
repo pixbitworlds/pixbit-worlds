@@ -133,17 +133,45 @@ export function flood(source: Pixels, size: Size, point: Point, value: number): 
   return pixels;
 }
 
-export function paint(canvas: HTMLCanvasElement, pixels: Pixels, size: Size) {
+export const maxExportEdge = 2048;
+export const exportScales = [1, 2, 4, 8, 16, 32, 64] as const;
+export type ExportScale = (typeof exportScales)[number];
+
+export function standardExportScale(size: Size): ExportScale {
+  return (1024 / size) as ExportScale;
+}
+
+export function scalePixels(pixels: Pixels, size: number, scale: number): Pixels {
+  if (scale === 1) return pixels;
+  const edge = size * scale;
+  const scaled = new Array<number>(edge * edge);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const value = pixels[y * size + x];
+      const originX = x * scale;
+      const originY = y * scale;
+      for (let dy = 0; dy < scale; dy++) {
+        const row = (originY + dy) * edge + originX;
+        for (let dx = 0; dx < scale; dx++) scaled[row + dx] = value;
+      }
+    }
+  }
+  return scaled;
+}
+
+export function paint(canvas: HTMLCanvasElement, pixels: Pixels, size: number) {
   const context = canvas.getContext("2d");
   if (!context) return;
+  context.imageSmoothingEnabled = false;
   const image = context.createImageData(size, size);
-  pixels.forEach((value, index) => {
+  for (let index = 0; index < pixels.length; index++) {
+    const value = pixels[index];
     const offset = index * 4;
     image.data[offset] = value >>> 24;
     image.data[offset + 1] = (value >>> 16) & 255;
     image.data[offset + 2] = (value >>> 8) & 255;
     image.data[offset + 3] = value & 255;
-  });
+  }
   context.putImageData(image, 0, 0);
 }
 

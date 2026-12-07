@@ -134,6 +134,7 @@ test("Pro transform scope, collision, gestures, history, PNG and saved composite
   await draw(page, 1, 1);
   await button(page, "Hide Layer").click();
   await page.getByLabel("Mirror Drawing").selectOption("both");
+  await page.getByLabel("Export scale").selectOption("1");
   const downloadPromise = page.waitForEvent("download");
   await button(page, "Export PNG").click();
   const stream = await (await downloadPromise).createReadStream();
@@ -197,6 +198,7 @@ test.describe("mobile touch", () => {
       await check(page, [index]);
     }
     await saved(page);
+    await page.getByLabel("Export scale").selectOption("1");
     const pending = page.waitForEvent("download");
     await button(page, "Export PNG").tap();
     expect((await pending).suggestedFilename()).toBe("pixbit-32x32.png");

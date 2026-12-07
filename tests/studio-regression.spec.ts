@@ -95,6 +95,15 @@ test("Studio Pro zoom, pan, fullscreen, PNG round trip and autosave", async ({ p
     await (await chooser).setFiles({ name: "genesis.png", mimeType: "image/png", buffer: await readFile(png) });
     await expect(page.getByRole("status")).toContainText(`PNG imported into the ${size} × ${size}`);
     await saved(page);
+    if (size === 16) {
+      const standardEvent = page.waitForEvent("download");
+      await button(page, "Export PNG").click();
+      const standard = await standardEvent;
+      expect(standard.suggestedFilename()).toBe("pixbit-16x16@64.png");
+      const standardPng = await readFile((await standard.path())!);
+      expect([standardPng.readUInt32BE(16), standardPng.readUInt32BE(20), standardPng[25]]).toEqual([1024, 1024, 6]);
+    }
+    await page.getByLabel("Export scale").selectOption("1");
     const downloadEvent = page.waitForEvent("download");
     await button(page, "Export PNG").click();
     const download = await downloadEvent;
