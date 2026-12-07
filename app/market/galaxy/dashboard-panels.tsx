@@ -56,12 +56,12 @@ function CoinLogo({ coin }: { coin: GalaxyCoin }) {
 export function SelectedToken({ selected }: { selected: GalaxyCoin }) {
   return <aside aria-label="Selected coin" aria-live="polite" className={styles.details}>
     <p className={styles.detailLabel}>Selected Token</p>
-    <p className={styles.symbol}><CoinLogo coin={selected} />{selected.symbol}</p>
-    <h2>{selected.name}</h2>
+    <p className={`${styles.symbol} notranslate`} translate="no"><CoinLogo coin={selected} />{selected.symbol}</p>
+    <h2 className="notranslate" translate="no">{selected.name}</h2>
     <dl>
-      <dt>Price</dt><dd>{selected.price === null ? "Unavailable" : priceFormat.format(selected.price)}</dd>
-      <dt>Market cap</dt><dd>{cap(selected.cap)}</dd>
-      <dt>24h change</dt><dd data-direction={direction(selected.change)}>{change(selected.change)}</dd>
+      <dt>Price</dt><dd translate="no" className="notranslate">{selected.price === null ? "Unavailable" : priceFormat.format(selected.price)}</dd>
+      <dt>Market cap</dt><dd translate="no" className="notranslate">{cap(selected.cap)}</dd>
+      <dt>24h change</dt><dd translate="no" className="notranslate" data-direction={direction(selected.change)}>{change(selected.change)}</dd>
     </dl>
     {selected.updatedAt && <p className={styles.updated}>CoinGecko update <time dateTime={selected.updatedAt}>
       {selected.updatedAt.slice(0, 16).replace("T", " ")} UTC</time></p>}

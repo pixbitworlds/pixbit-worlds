@@ -11,6 +11,7 @@ export type GalaxyCoin = {
   cap: number | null;
   price: number | null;
   change: number | null;
+  volume?: number | null;
   logo?: string;
   updatedAt?: string;
   worldMint?: string;
@@ -33,6 +34,7 @@ export function globalGalaxy(payload: unknown, time: number): GalaxySnapshot {
       id, name, symbol: symbol.toUpperCase(), cap: cap || null,
       price: typeof data.current_price === "number" ? number(data.current_price) : null,
       change: typeof data.price_change_percentage_24h === "number" ? number(data.price_change_percentage_24h, true) : null,
+      volume: typeof data.total_volume === "number" ? number(data.total_volume) : null,
       logo: coinLogo(data.image), worldMint: id === "solana" ? wrappedSol : undefined,
       updatedAt: Number.isFinite(updated) ? new Date(updated).toISOString() : undefined,
     });
