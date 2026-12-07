@@ -200,3 +200,18 @@ for (const width of [1440, 390, 320]) {
     });
   });
 }
+
+test("keyboard accessibility: Escape key and focus restoration for token details drawer", async ({ page }) => {
+  test.skip(process.env.PLAYWRIGHT_LIVE_MARKET !== "1", "Requires a live CoinGecko feed");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/market");
+  const cardButton = page.getByRole("group", { name: "Pixel Market cards" }).getByRole("button").first();
+  await cardButton.click();
+  const drawer = page.getByRole("region", { name: "Token details drawer" });
+  await expect(drawer).toBeVisible();
+  const closeButton = page.getByRole("button", { name: "Close token details" });
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(cardButton).toBeFocused();
+});

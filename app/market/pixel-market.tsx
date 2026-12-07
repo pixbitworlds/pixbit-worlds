@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { GalaxyCoin } from "./galaxy/data";
 import { SelectedToken } from "./galaxy/dashboard-panels";
@@ -40,6 +40,8 @@ export function PixelMarket({ coins, global }: { coins: GalaxyCoin[]; global?: G
   const [count, setCount] = useState(20);
   const [view, setView] = useState<"cards" | "treemap">("cards");
   const [selection, setSelection] = useState<string>();
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const visible = useMemo(() => coins.slice(0, count), [coins, count]);
   const selected = visible.find((coin) => coin.id === selection);
   const featured = featuredIds.flatMap((id) => visible.find((coin) => coin.id === id) ?? []);
@@ -51,6 +53,37 @@ export function PixelMarket({ coins, global }: { coins: GalaxyCoin[]; global?: G
   const earliest = volumeTimes[0];
   const latest = volumeTimes.at(-1);
 
+  useEffect(() => {
+    let rafId: number | null = null;
+    if (selection) {
+      rafId = requestAnimationFrame(() => {
+        closeButtonRef.current?.focus();
+      });
+    } else if (triggerRef.current) {
+      const node = triggerRef.current;
+      triggerRef.current = null;
+      if (document.body.contains(node)) {
+        node.focus();
+      }
+    }
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [selection]);
+
+  useEffect(() => {
+    if (!selection) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSelection(undefined);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selection]);
+
   function card(coin: GalaxyCoin, compact = false, style?: React.CSSProperties) {
     const tone = direction(coin.change);
     const arrow = tone === "up" ? "▲" : tone === "down" ? "▼" : tone === "flat" ? "—" : "";
@@ -59,7 +92,10 @@ export function PixelMarket({ coins, global }: { coins: GalaxyCoin[]; global?: G
       <button key={coin.id} type="button" className={`${styles.card} ${compact ? styles.tile : ""} notranslate`}
         data-tone={tone} data-coin={identity} data-id={coin.id} translate="no" aria-pressed={selected?.id === coin.id}
         aria-label={`${coin.symbol}, ${coin.name}, price ${price(coin)}, market cap ${cap(coin.cap)}, 24h change ${movement(coin)}`}
-        onClick={() => setSelection((previous) => previous === coin.id ? undefined : coin.id)} style={style}>
+        onClick={(event) => {
+          triggerRef.current = event.currentTarget;
+          setSelection((previous) => previous === coin.id ? undefined : coin.id);
+        }} style={style}>
         <span className={styles.landscape} aria-hidden="true" />
         <span className={styles.cardInfo} aria-hidden="true">
           {coin.logo && <Image className={styles.logo} src={coin.logo} alt="" width={96} height={96}
@@ -138,16 +174,18 @@ export function PixelMarket({ coins, global }: { coins: GalaxyCoin[]; global?: G
       <details className={styles.directory}>
         <summary>Browse all shown coins · <span translate="no">{visible.length}</span></summary>
         <ul>{visible.map((coin) => <li key={coin.id}>
-          <button type="button" translate="no" aria-pressed={selected?.id === coin.id} onClick={() => setSelection(coin.id)}>
+          <button type="button" translate="no" aria-pressed={selected?.id === coin.id} onClick={(event) => {
+            triggerRef.current = event.currentTarget;
+            setSelection(coin.id);
+          }}>
             <strong>{coin.symbol} · {coin.name}</strong><span>{price(coin)}</span>
             <span>Cap {cap(coin.cap)}</span><span data-tone={direction(coin.change)}>{movement(coin)}</span>
           </button>
         </li>)}</ul>
       </details>
 
-      {selected && <section className={styles.drawer} aria-label="Token details drawer"
-        onKeyDown={(event) => { if (event.key === "Escape") setSelection(undefined); }}>
-        <button type="button" className={styles.close} aria-label="Close token details" onClick={() => setSelection(undefined)}>×</button>
+      {selected && <section className={styles.drawer} role="region" aria-label="Token details drawer">
+        <button ref={closeButtonRef} type="button" className={styles.close} aria-label="Close token details" onClick={() => setSelection(undefined)}>×</button>
         <SelectedToken selected={selected} />
       </section>}
     </section>
