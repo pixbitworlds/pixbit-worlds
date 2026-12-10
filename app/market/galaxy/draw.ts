@@ -1,4 +1,5 @@
 import { galaxyFit, hash, labelSlot, orbitPoint, type Camera, type LabelBox, type Planet } from "./geometry";
+import { formatChange, tileTone } from "../pixel-art";
 
 export type View = {
   planets: Planet[];
@@ -14,7 +15,6 @@ export type View = {
 };
 
 export const priceFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 6 });
-export const changeFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 
 const colors = {
   up: ["#103326", "#255b43", "#4f9e74", "#bbefcf"],
@@ -26,7 +26,7 @@ const colors = {
 const directionInk = { up: "#a5e8b7", down: "#ffac9f", flat: "#d5e2f3", unknown: "#c8b5df" };
 
 export function direction(value: number | null): keyof typeof directionInk {
-  return value === null ? "unknown" : value > 0 ? "up" : value < 0 ? "down" : "flat";
+  return tileTone(value);
 }
 
 function bitmap(width: number, height: number) {
@@ -109,6 +109,66 @@ function corona(phase: number) {
     ctx.fillRect(x, y, 1, 1);
   }
   return image;
+}
+
+function drawCenterBadge(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  screenR: number,
+  ratio: number,
+  symbol: string,
+  tone: keyof typeof directionInk,
+  logo: HTMLImageElement | undefined,
+  sun: boolean,
+) {
+  const readyLogo = logo && logo.naturalWidth > 0 && logo.naturalHeight > 0 ? logo : undefined;
+  ctx.save();
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  if (readyLogo) {
+    ctx.fillStyle = "#0a090dcc";
+    ctx.beginPath();
+    ctx.arc(sx, sy, screenR + 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = sun ? "#f7931aa8" : `${directionInk[tone]}70`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(sx, sy, screenR + 1, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(sx, sy, screenR, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    const fit = Math.min((screenR * 2) / readyLogo.naturalWidth, (screenR * 2) / readyLogo.naturalHeight);
+    const drawW = readyLogo.naturalWidth * fit;
+    const drawH = readyLogo.naturalHeight * fit;
+    ctx.drawImage(readyLogo, sx - drawW / 2, sy - drawH / 2, drawW, drawH);
+  } else if (!sun && screenR >= 5) {
+    const ticker = (symbol.trim() || "?").slice(0, 4).toUpperCase();
+    ctx.fillStyle = "#121118d9";
+    ctx.beginPath();
+    ctx.arc(sx, sy, screenR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = directionInk[tone];
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    let fontPx = Math.max(6.5, Math.min(16, screenR * 0.82));
+    ctx.font = `bold ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const measured = ctx.measureText(ticker).width;
+    const maxTextWidth = screenR * 1.6;
+    if (measured > maxTextWidth && measured > 0) {
+      fontPx = Math.max(6, fontPx * (maxTextWidth / measured));
+      ctx.font = `bold ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    }
+    ctx.fillStyle = "#fff8e7";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(ticker, sx, sy + 0.5);
+  }
+  ctx.restore();
 }
 
 export function drawGalaxy(
@@ -195,22 +255,10 @@ export function drawGalaxy(
       ctx.ellipse(x, y, radius * 1.46, radius * .32, -.33, 0, Math.PI);
       ctx.stroke();
     }
-    const logo = coin.logo && disk >= 10 ? getLogo(coin.logo) : undefined;
-    if (disk >= 10) {
-      if (logo) {
-        const r = radius * (sun ? .48 : .49);
-        ctx.fillStyle = "#0a090db8";
-        ctx.beginPath();
-        ctx.arc(x, y, r + 2 / scale, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(logo, x - r, y - r, r * 2, r * 2);
-        ctx.restore();
-      }
+    const logo = coin.logo && disk >= 7 ? getLogo(coin.logo) : undefined;
+    if (logo || (!sun && disk >= 10)) {
+      const screenR = radius * (sun ? .48 : .49) * scale;
+      drawCenterBadge(ctx, sx, sy, screenR, ratio, coin.symbol, tone, logo, sun);
     }
     if (sun && !logo) {
       const mark = ["...#.#...", "...#.#...", ".######..", "..#...##.", "..#...##.", "..#####..",
@@ -255,7 +303,7 @@ export function drawGalaxy(
     if (!keepFocus && !selected && disk < 8 && view.camera.zoom < 2) continue;
     const symbol = coin.symbol.slice(0, 12);
     const price = coin.price === null ? "Price N/A" : priceFormat.format(coin.price);
-    const move = coin.change === null ? "Change N/A" : changeFormat.format(coin.change) + "%";
+    const move = coin.change === null || !Number.isFinite(coin.change) ? "Change N/A" : formatChange(coin.change);
     const rich = selected || disk >= 16 || view.camera.zoom >= 2.5;
     const money = `${price}  ${move}`;
     const richWidth = Math.max(ctx.measureText(symbol).width, ctx.measureText(money).width) + 12;

@@ -3,15 +3,15 @@
 import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { MarketPool, MarketToken } from "./model";
-import { exportMarketArt, isLongTail, marketTiles, tileColors, tileTone } from "./pixel-art";
+import { exportMarketArt, formatChange, isLongTail, marketTiles, tileColors, tileTone } from "./pixel-art";
+import { MintAddress } from "./world/mint-address";
 import { mapHeight, mapWidth } from "./treemap";
 import styles from "./market.module.css";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact" });
 const price = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 6 });
-const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 const money = (value: number | null) => value === null ? "Unavailable" : dollars.format(value);
-const change = (value: number | null) => value === null ? "Unavailable" : percent.format(value) + "%";
+const change = formatChange;
 const tokenPrice = (value: number | null) => value === null ? "Unavailable" : price.format(value);
 const sorts = {
   discovery: "Long-tail first", trending: "Trending rank", volume24hUsd: "Highest volume",
@@ -25,7 +25,7 @@ const ticker = (pool: MarketPool) => pool.base?.symbol || pool.base?.name || poo
 function Token({ token }: { token: MarketToken | null }) {
   if (!token) return <span>Metadata unavailable</span>;
   return <><span>{token.name || token.symbol || "Unnamed token"}{token.name && token.symbol ? ` (${token.symbol})` : ""}</span>
-    <code>{token.address}</code>{token.decimals !== null && <small>{token.decimals} decimals</small>}</>;
+    <MintAddress mint={token.address} label="Mint" />{token.decimals !== null && <small>{token.decimals} decimals</small>}</>;
 }
 
 export function PoolMap({ pools }: { pools: MarketPool[] }) {
@@ -129,7 +129,7 @@ export function PoolMap({ pools }: { pools: MarketPool[] }) {
               <dt>Liquidity</dt><dd>{money(selected.liquidityUsd)}</dd>
               <dt>24h volume</dt><dd>{money(selected.volume24hUsd)}</dd>
               <dt>24h price change</dt><dd>{change(selected.change24h)}</dd>
-              <dt>Pool address</dt><dd><code>{selected.address}</code></dd>
+              <dt>Pool address</dt><dd><MintAddress mint={selected.address} label="Pool" /></dd>
               <dt>Base token</dt><dd><Token token={selected.base} /></dd>
               <dt>Quote token</dt><dd><Token token={selected.quote} /></dd>
             </dl>

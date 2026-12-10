@@ -498,8 +498,10 @@ export default function PixelStudio({ pro = false, world }: { pro?: boolean; wor
             {sizes.map((size) => <option key={size} value={size}>{size} × {size}</option>)}
           </select>
           <button type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>Grid</button>
-          <CanvasAction type="button" title={pro ? "Undo (Ctrl/Cmd+Z)" : undefined} disabled={locked || !past.length} onClick={undo}>Undo</CanvasAction>
-          <CanvasAction type="button" title={pro ? "Redo (Ctrl/Cmd+Shift+Z or Ctrl+Y)" : undefined} disabled={locked || !future.length} onClick={redo}>Redo</CanvasAction>
+          <span className="history-actions">
+            <CanvasAction type="button" title={pro ? "Undo (Ctrl/Cmd+Z)" : undefined} disabled={locked || !past.length} onClick={undo}>Undo</CanvasAction>
+            <CanvasAction type="button" title={pro ? "Redo (Ctrl/Cmd+Shift+Z or Ctrl+Y)" : undefined} disabled={locked || !future.length} onClick={redo}>Redo</CanvasAction>
+          </span>
           <button type="button" disabled={!ready || locked || !canClear} onClick={() => {
             if (stroke.current) return;
             if (pro) commit(blank(size), size, doc.revision);
@@ -517,9 +519,9 @@ export default function PixelStudio({ pro = false, world }: { pro?: boolean; wor
             const scale = Number(event.target.value) as (typeof exportScales)[number];
             if (exportScales.includes(scale) && size * scale <= maxExportEdge) setExportScale(scale);
           }}>
-            <option value={1}>Original</option>
+            <option value={1}>Original — {size}×{size}</option>
             {exportScales.filter((scale) => scale !== 1).map((scale) => (
-              <option key={scale} value={scale} disabled={size * scale > maxExportEdge}>{scale}x</option>
+              <option key={scale} value={scale} disabled={size * scale > maxExportEdge}>{scale}x — {size * scale}×{size * scale}</option>
             ))}
           </select>
           <CanvasAction type="button" className="export" disabled={!ready} onClick={exportPng}>Export PNG</CanvasAction>

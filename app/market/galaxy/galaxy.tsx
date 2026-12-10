@@ -94,7 +94,7 @@ export function Galaxy({ coins, global }: { coins: GalaxyCoin[]; global: boolean
   }
 
   return (
-    <section ref={section} aria-label="PIXBIT Galaxy visualization" className={styles.galaxy}
+    <section ref={section} aria-label="PIXBIT Galaxy visualization" className={styles.galaxy} data-global={global}
       data-expanded={expanded || full} onKeyDown={(event) => {
         if (event.key === "Escape") { setExpanded(false); setQuery(""); }
       }}>

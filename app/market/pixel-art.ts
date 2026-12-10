@@ -5,10 +5,19 @@ export const longTailLimit = 1_000_000;
 export const isLongTail = (pool: MarketPool) => pool.liquidityUsd !== null && pool.liquidityUsd < longTailLimit;
 
 export function tileTone(change: number | null) {
-  if (change === null) return "unknown";
+  if (change === null || !Number.isFinite(change)) return "unknown";
   if (change > 0) return "up";
   if (change < 0) return "down";
   return "flat";
+}
+
+const signedPercent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+
+export function formatChange(value: number | null) {
+  if (value === null || !Number.isFinite(value)) return "Unavailable";
+  if (value === 0) return "0%";
+  if (Math.abs(value) < 0.01) return value > 0 ? "<0.01%" : ">-0.01%";
+  return signedPercent.format(value) + "%";
 }
 
 export const tileColors = { up: "#23583d", down: "#793536", flat: "#4b4945", unknown: "#303446" };

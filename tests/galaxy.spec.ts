@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { globalGalaxy, globalMarketsUrl, solanaGalaxy, type GalaxyCoin } from "../app/market/galaxy/data";
 import { createCachedFeed } from "../app/market/feed";
 import { labelSlot, placePlanets } from "../app/market/galaxy/geometry";
-import { direction } from "../app/market/galaxy/draw";
+import { direction, drawGalaxy } from "../app/market/galaxy/draw";
+import { createLogoCache } from "../app/market/galaxy/logo-cache";
 import type { MarketPool } from "../app/market/model";
 
 test("200 weighted planet disks are deterministic, proportional and collision free", () => {
@@ -157,3 +158,101 @@ for (const width of [1440, 390]) {
     });
   });
 }
+
+test("planet logo cache supports 50+ coins, evicts oldest entries and notifies on load or failure", () => {
+  const originalImage = globalThis.Image;
+  const created: {
+    src: string; crossOrigin: string; referrerPolicy: string;
+    naturalWidth: number; complete: boolean;
+    onload: (() => void) | null; onerror: (() => void) | null;
+  }[] = [];
+  class MockImage {
+    src = "";
+    crossOrigin = "";
+    referrerPolicy = "";
+    naturalWidth = 0;
+    complete = false;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() { created.push(this); }
+  }
+  globalThis.Image = MockImage as unknown as typeof Image;
+  try {
+    const cache = createLogoCache(55);
+    let updates = 0;
+    const unsubscribe = cache.subscribe(() => { updates++; });
+    for (let i = 0; i < 50; i++) {
+      const url = `https://coin-images.coingecko.com/coins/images/${i + 1}/large/coin.png`;
+      expect(cache.get(url)).toBeUndefined();
+      created[i].naturalWidth = 64;
+      created[i].complete = true;
+      created[i].onload?.();
+      expect(cache.get(url)).toBeDefined();
+    }
+    expect(cache.size()).toBe(50);
+    expect(created).toHaveLength(50);
+    expect(updates).toBe(50);
+    expect(created[0].crossOrigin).toBe("anonymous");
+    expect(created[0].referrerPolicy).toBe("no-referrer");
+
+    // Failed image keeps returning undefined and notifies for fallback redraw.
+    const failUrl = "https://coin-images.coingecko.com/coins/images/999/large/broken.png";
+    expect(cache.get(failUrl)).toBeUndefined();
+    created[50].complete = true;
+    created[50].naturalWidth = 0;
+    created[50].onerror?.();
+    expect(cache.get(failUrl)).toBeUndefined();
+    expect(updates).toBe(51);
+
+    // LRU cap evicts oldest when exceeding maxEntries.
+    const small = createLogoCache(2);
+    small.get("https://a.test/1.png");
+    small.get("https://a.test/2.png");
+    small.get("https://a.test/1.png"); // refresh 1
+    small.get("https://a.test/3.png"); // evicts 2
+    expect(small.size()).toBe(2);
+    unsubscribe();
+  } finally {
+    globalThis.Image = originalImage;
+  }
+});
+
+test("drawGalaxy renders official planet logos, ticker fallbacks and preserves the Bitcoin sun", () => {
+  const originalDoc = globalThis.document;
+  const drawImageCalls: { img: unknown; w: number; h: number }[] = [];
+  const fillTextCalls: string[] = [];
+  const makeCtx = () => ({
+    fillStyle: "", strokeStyle: "", lineWidth: 1, font: "", textAlign: "", textBaseline: "",
+    imageSmoothingEnabled: false, imageSmoothingQuality: "low",
+    setTransform() {}, save() {}, restore() {}, beginPath() {}, arc() {}, ellipse() {},
+    clip() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, setLineDash() {},
+    translate() {}, scale() {}, fillRect() {},
+    measureText: (text: string) => ({ width: text.length * 6 }),
+    drawImage(img: unknown, _x: number, _y: number, w: number, h: number) { drawImageCalls.push({ img, w, h }); },
+    fillText(text: string) { fillTextCalls.push(text); },
+  });
+  globalThis.document = {
+    createElement: () => ({ width: 0, height: 0, getContext: () => makeCtx() }),
+  } as unknown as Document;
+  try {
+    const coins: GalaxyCoin[] = [
+      { id: "bitcoin", name: "Bitcoin", symbol: "BTC", cap: 1e12, price: 90000, change: 2.5 },
+      { id: "ethereum", name: "Ethereum", symbol: "ETH", cap: 4e11, price: 3000, change: 1.2, logo: "https://coin-images.coingecko.com/coins/images/279/large/ethereum.png" },
+      { id: "solana", name: "Solana", symbol: "SOL", cap: 1e11, price: 200, change: -1.5 },
+    ];
+    const planets = placePlanets(coins, true);
+    const ethLogo = { naturalWidth: 128, naturalHeight: 128 } as HTMLImageElement;
+    const ctx = makeCtx() as unknown as CanvasRenderingContext2D;
+    const sky = {} as HTMLCanvasElement;
+    drawGalaxy(
+      ctx, 1280, 720, 2, 0, 0,
+      { planets, selected: "bitcoin", labels: false, paths: false, orbits: false, auto: false, camera: { x: 0, y: 0, zoom: 1 }, global: true, portrait: false },
+      sky, new Map(), (url) => (url.includes("ethereum") ? ethLogo : undefined),
+    );
+    expect(drawImageCalls.some((call) => call.img === ethLogo && call.w > 0 && call.w === call.h)).toBe(true);
+    expect(fillTextCalls).toContain("SOL");
+    expect(fillTextCalls).not.toContain("BTC");
+  } finally {
+    globalThis.document = originalDoc;
+  }
+});

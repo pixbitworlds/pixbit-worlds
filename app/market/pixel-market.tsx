@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { GalaxyCoin } from "./galaxy/data";
 import { SelectedToken } from "./galaxy/dashboard-panels";
-import { changeFormat, direction, priceFormat } from "./galaxy/draw";
+import { direction, priceFormat } from "./galaxy/draw";
+import { formatChange } from "./pixel-art";
 import { mapHeight, mapWidth, squarify } from "./treemap";
 import styles from "./pixel-market.module.css";
 
@@ -12,8 +13,7 @@ const compactUsd = new Intl.NumberFormat("en-US", { style: "currency", currency:
 const formatCount = new Intl.NumberFormat("en-US");
 const price = (coin: GalaxyCoin) => coin.price === null ? "Unavailable" : priceFormat.format(coin.price);
 const cap = (value: number | null) => value === null ? "Unavailable" : compactUsd.format(value);
-const movement = (coin: GalaxyCoin) => coin.change === null ? "Unavailable" : coin.change !== 0 && Math.abs(coin.change) < .01
-  ? "<0.01%" : changeFormat.format(coin.change) + "%";
+const movement = (coin: GalaxyCoin) => formatChange(coin.change);
 const featuredIds = ["bitcoin", "ethereum", "binancecoin"];
 
 type GlobalTotals = {
