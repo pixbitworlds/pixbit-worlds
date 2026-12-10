@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const sizes = [16, 32, 64, 128];
-const logo = "/logo/photo_5226789691464556786_y.jpg";
+const logo = "/logo/pixbit-pb.jpg";
 const png = resolve("public/worlds/genesis-v02.png");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const selectSize = (page: Page, size: number) => page.getByLabel("Canvas size").selectOption(String(size));

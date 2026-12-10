@@ -7,9 +7,19 @@ import { SiteHeader } from "./site-header";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PIXBIT WORLDS",
+  title: "PIXBIT",
   description: "A community-driven digital pixel universe.",
-  icons: { icon: { url: officialLogo, type: "image/jpeg" } },
+  applicationName: "PIXBIT",
+  openGraph: {
+    siteName: "PIXBIT",
+    title: "PIXBIT",
+    description: "A community-driven digital pixel universe.",
+    type: "website",
+  },
+  icons: {
+    icon: { url: officialLogo, type: "image/jpeg", sizes: "1254x1254" },
+    apple: { url: "/logo/pixbit-180.png", sizes: "180x180", type: "image/png" },
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -2,7 +2,7 @@
 
 ## Project description
 
-PIXBIT WORLDS gives crypto-curious users a visual way to explore markets and discover Solana assets. Browse a market-cap-weighted treemap or a pixel-art galaxy, then use Solana Long Tail to find trending pools with lower liquidity. Open a token world by mint, customize a market-inspired template in Studio Pro, and export a PNG. The hackathon work connects live CoinGecko and Solana market discovery to the existing pixel editor. Studio drafts remain local and shared boards are read-only.
+PIXBIT gives crypto-curious users a visual way to explore markets and discover Solana assets. Browse a market-cap-weighted treemap or a pixel-art galaxy, then use Solana Long Tail to find trending pools with lower liquidity. Open a token world by mint, customize a market-inspired template in Studio Pro, and export a PNG. The hackathon work connects live CoinGecko and Solana market discovery to the existing pixel editor. Studio drafts remain local and shared boards are read-only.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ Local release validation passed **114/114** Edge regressions on the Turbopack pr
 
 | Time | Screen and narration |
 | --- | --- |
-| 0:00–0:25 | **Pixel Market.** “PIXBIT WORLDS turns market discovery into a creative activity. Tile area follows reported market cap. Select a coin to see its price and daily change.” |
+| 0:00–0:25 | **Pixel Market.** “PIXBIT turns market discovery into a creative activity. Tile area follows reported market cap. Select a coin to see its price and daily change.” |
 | 0:25–0:45 | **Galaxy.** “The same CoinGecko data becomes a pixel galaxy. Search for a coin or browse 10, 25, or 50 at a time.” |
 | 0:45–1:15 | **Solana Long Tail.** “This view uses trending Solana DEX pools from CoinGecko's on-chain API. We surface pools under our liquidity cutoff and identify worlds by mint address.” |
 | 1:15–2:00 | **Token world.** “Open a world, then use the existing Studio Pro tools to change its market-inspired template. The draft is saved in this browser. Export a PNG to share the result.” |

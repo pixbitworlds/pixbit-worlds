@@ -1,1 +1,1 @@
-export const officialLogo = "/logo/photo_5226789691464556786_y.jpg";
+export const officialLogo = "/logo/pixbit-pb.jpg";

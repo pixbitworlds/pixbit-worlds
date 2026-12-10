@@ -1,10 +1,14 @@
-# PIXBIT WORLDS
+# PIXBIT
 
-PIXBIT WORLDS — hamjamiyat rivojlantiradigan raqamli piksel olami.
+PIXBIT — hamjamiyat rivojlantiradigan raqamli piksel olami.
 
 Shior: WE BUILD WORLDS, ONE PIXEL AT A TIME.
 
 ## Brend
+
+- Yangi funksiyalar, hujjatlar va marketing materiallarida PIXBIT nomidan foydalaning. Professional muharrir brendi — PIXBIT PRO.
+- Rasmiy belgi — egasi taqdim etgan original PB logotipi.
+- Rejalashtirilgan domen — pixbit.io. Domen xarid qilinib, migratsiya tasdiqlanguncha joriy production, DNS, canonical va autentifikatsiya callback manzillarini saqlang.
 
 - Qora: `#000000`
 - Oq: `#FFFFFF`
@@ -27,6 +31,6 @@ Shior: WE BUILD WORLDS, ONE PIXEL AT A TIME.
 
 ## Rasmiy kontaktlar
 
-- X: https://x.com/pixbitworlds
-- Telegram: https://t.me/pixbitworlds
+- X: https://x.com/pixbitio
+- Telegram: https://t.me/pixbitio
 - Email: pixbitworlds@gmail.com

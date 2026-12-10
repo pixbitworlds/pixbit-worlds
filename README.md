@@ -1,4 +1,4 @@
-# PIXBIT WORLDS
+# PIXBIT
 
 Explore crypto markets through pixel art, discover Solana tokens, and turn a token's market snapshot into editable artwork.
 
@@ -33,3 +33,11 @@ Use `npm run build` for the standard Turbopack production build, then `npm start
 Complimentary CoinGecko Analyst access ends **December 31, 2026**. Continued live data requires valid API access after expiry. [Official hackathon access terms](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data/)
 
 [Project description, architecture, deployment checklist and demo script](docs/hackathon/release.md)
+
+## Brand roadmap
+
+PIXBIT PRO is the professional pixel editor. The official slogan is “WE BUILD WORLDS, ONE PIXEL AT A TIME.”
+
+The future domain is `pixbit.io`. After registration and owner approval, plan DNS and HTTPS, verify production URLs and authentication callbacks, and update canonical URLs and redirects.
+
+Community: [X](https://x.com/pixbitio), [Telegram](https://t.me/pixbitio), [email](mailto:pixbitworlds@gmail.com).

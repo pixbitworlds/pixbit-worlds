@@ -1,6 +1,6 @@
 # Market World discovery
 
-“Long-tail” is a PIXBIT WORLDS discovery heuristic. CoinGecko provides the pool liquidity and trending rank. The classification belongs to PIXBIT WORLDS.
+“Long-tail” is a PIXBIT discovery heuristic. CoinGecko provides the pool liquidity and trending rank. The classification belongs to PIXBIT.
 
 By default, a trending pool qualifies when its reported liquidity is strictly below $1 million USD. Pools with missing liquidity or liquidity equal to the cutoff are excluded from the long-tail filter. The default sort shows qualifying pools first and uses trending rank within each group.
 
