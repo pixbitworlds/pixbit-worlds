@@ -81,6 +81,7 @@ h3 { font-size: 1.3rem; margin-block: .2rem .35rem; }
 .studio-bottom { border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
 .studio-top strong { font: .9rem var(--font-pixel); }
 .studio-group { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.history-actions { display: inline-flex; gap: .4rem; align-items: center; }
 .studio button, .studio select { min-height: 44px; padding: .45rem .7rem; border: 1px solid #3b3630; background: #181715; font-size: .88rem; }
 .studio button:hover:enabled, .studio button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .studio button:disabled { opacity: .4; }
@@ -462,16 +463,33 @@ html { --site-header-height: 80px; scroll-padding-top: var(--site-header-height)
 @media (max-width: 730px) and (orientation: portrait) {
   .studio-page-heading p { display: none; }
   .studio-page-heading { margin-bottom: .35rem; }
-  .studio { display: flex; flex-direction: column; }
-  .studio-body { display: contents; }
-  .studio-stage { order: 1; width: 100%; height: auto; aspect-ratio: 1; }
-  .studio-controls { order: 2; }
-  .studio-top { order: 3; }
-  .studio-pro .preview-panel { order: 4; }
-  .studio-bottom { order: 5; }
-  .studio-pro .tool-panel { display: flex; flex-direction: column; }
-  .studio-pro .tool-panel > h3:first-of-type { order: -2; }
-  .studio-pro .tool-group { order: -1; }
+  .studio:not(.studio-full) { display: flex; flex-direction: column; gap: .4rem; padding: .45rem; }
+  .studio:not(.studio-full) > .studio-top,
+  .studio:not(.studio-full) > .studio-body,
+  .studio:not(.studio-full) > .studio-body > .studio-controls,
+  .studio:not(.studio-full) > .studio-top > .studio-group { display: contents; }
+  .studio:not(.studio-full):not(.studio-pro) .tool-panel,
+  .studio-pro:not(.studio-full)[data-panel="Tools"] .tool-panel { display: contents; }
+  .studio:not(.studio-full) .studio-stage { order: 1; width: 100%; height: auto; aspect-ratio: 1; }
+  .studio:not(.studio-full) .tool-panel > h3:first-of-type,
+  .studio:not(.studio-full) .tool-group { order: 2; }
+  .studio:not(.studio-full) .tool-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .studio:not(.studio-full):not(.studio-pro) .tool-group { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .studio:not(.studio-full) .tool-group button { min-width: 0; min-height: 44px; gap: .18rem; padding-inline: .2rem; font-size: clamp(.56rem, 2.5vw, .72rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .studio:not(.studio-full) .history-actions { order: 3; display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: .35rem; }
+  .studio:not(.studio-full) .history-actions button { min-height: 44px; }
+  .studio:not(.studio-full) .tool-panel > h3:nth-of-type(2),
+  .studio:not(.studio-full) .swatches,
+  .studio:not(.studio-full) .color-control { order: 4; width: 100%; }
+  .studio:not(.studio-full) .panel-switch { order: 5; width: 100%; }
+  .studio:not(.studio-full) .studio-settings,
+  .studio:not(.studio-full) .zoom-controls,
+  .studio:not(.studio-full) .advanced-drawing,
+  .studio:not(.studio-full) .layer-panel,
+  .studio:not(.studio-full) .preview-panel { order: 6; }
+  .studio:not(.studio-full) .studio-title,
+  .studio:not(.studio-full) .studio-group > :not(.history-actions) { order: 7; }
+  .studio:not(.studio-full) .studio-bottom { order: 8; padding: .45rem 0 0; }
   .studio .swatches { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
   .studio .swatch, .studio-pro .studio-controls .swatch { min-width: 44px; min-height: 44px; }
   .studio-pro .zoom-controls button { min-width: 44px; min-height: 44px; }

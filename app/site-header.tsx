@@ -71,7 +71,7 @@ export function SiteHeader() {
       <div className="shell header-inner">
         <Link className="brand notranslate" translate="no" href={home ? "#top" : "/"} onClick={close}>
           <Image src={officialLogo} alt="" width={60} height={60} unoptimized />
-          <span>PIXBIT<span className="accent"> WORLDS</span><small className="pixel-market-tagline" aria-hidden="true">WE BUILD WORLDS, ONE PIXEL AT A TIME.</small></span>
+          <span>PIXBIT<small className="pixel-market-tagline" aria-hidden="true">WE BUILD WORLDS, ONE PIXEL AT A TIME.</small></span>
         </Link>
         <nav className="desktop-nav" aria-label="Main navigation">{links}{market}</nav>
         <Link className="button primary header-action" href="/studio" onClick={close} aria-current={pathname === "/studio" ? "page" : undefined}>

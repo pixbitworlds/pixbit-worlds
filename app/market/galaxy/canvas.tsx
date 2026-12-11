@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, type PointerEvent } from "react";
 import { drawGalaxy, makeSky, type View } from "./draw";
 import { galaxyFit, initialCamera, orbitPoint, zoomLimit, type Planet } from "./geometry";
+import { sharedLogoCache } from "./logo-cache";
 
 type Point = { x: number; y: number };
 
@@ -33,7 +34,6 @@ export function GalaxyCanvas({ view, onPick, cameraRef, invalidateRef, angle }: 
     const ctx = node.getContext("2d");
     if (!ctx) return;
     const sprites = new Map<string, HTMLCanvasElement>();
-    const logos = new Map<string, HTMLImageElement>();
     let active = true;
     let inView = true;
     let frame = 0, last = 0, timer = 0;
@@ -44,18 +44,7 @@ export function GalaxyCanvas({ view, onPick, cameraRef, invalidateRef, angle }: 
       window.clearTimeout(timer);
       if (active && inView && !frame && !document.hidden) frame = requestAnimationFrame(render);
     }
-    function logo(url: string) {
-      const saved = logos.get(url);
-      if (saved) return saved.complete && saved.naturalWidth ? saved : undefined;
-      // Bound logo downloads per canvas. The details panel can still show any selected logo.
-      if (logos.size >= 36) return;
-      const image = new Image();
-      image.crossOrigin = "anonymous";
-      image.referrerPolicy = "no-referrer";
-      image.onload = request;
-      logos.set(url, image);
-      image.src = url;
-    }
+    const unsubscribeLogos = sharedLogoCache.subscribe(request);
     function render(time: number) {
       frame = 0;
       if (!active || !inView || document.hidden) return;
@@ -77,7 +66,7 @@ export function GalaxyCanvas({ view, onPick, cameraRef, invalidateRef, angle }: 
           skyHeight = height;
         }
         const phase = motion.matches ? 0 : Math.floor(time / 105) % 16;
-        drawGalaxy(ctx!, width, height, ratio, angle.current, phase, { ...latest.current, camera: cameraRef.current }, sky, sprites, logo);
+        drawGalaxy(ctx!, width, height, ratio, angle.current, phase, { ...latest.current, camera: cameraRef.current }, sky, sprites, sharedLogoCache.get);
       }
       if (!motion.matches) {
         if (latest.current.auto) request();
@@ -121,7 +110,7 @@ export function GalaxyCanvas({ view, onPick, cameraRef, invalidateRef, angle }: 
       node.removeEventListener("wheel", wheel);
       document.removeEventListener("visibilitychange", visibility);
       motion.removeEventListener("change", visibility);
-      logos.forEach((image) => { image.onload = null; });
+      unsubscribeLogos();
       invalidateRef.current = () => {};
     };
   }, [angle, cameraRef, invalidateRef, zoomAt]);
@@ -164,7 +153,8 @@ export function GalaxyCanvas({ view, onPick, cameraRef, invalidateRef, angle }: 
     let best = Infinity;
     for (const planet of view.planets) {
       const distance = Math.hypot(planet.x - point.x, planet.y - point.y);
-      if (distance <= Math.max(planet.radius, 9 / scale) && distance < best) {
+      const slop = (event.pointerType === "mouse" ? 9 : 22) / scale;
+      if (distance <= Math.max(planet.radius, slop) && distance < best) {
         best = distance;
         nearest = planet;
       }

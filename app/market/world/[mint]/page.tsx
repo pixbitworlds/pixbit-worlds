@@ -8,7 +8,7 @@ import styles from "../../market.module.css";
 import { MintAddress } from "../mint-address";
 import { WorldEditor } from "../world-editor";
 
-export const metadata = { title: "Token World | PIXBIT WORLDS" };
+export const metadata = { title: "Token World | PIXBIT" };
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 6 });
 const money = (value: number | null) => value === null ? "Unavailable" : dollars.format(value);

@@ -5,8 +5,8 @@ import { Icon, type IconName } from "./icons";
 import PixelStudio from "./pixel-studio";
 
 const contacts: { label: string; href: string; icon: IconName }[] = [
-  { label: "Follow on X", href: "https://x.com/pixbitworlds", icon: "x" },
-  { label: "Join Telegram", href: "https://t.me/pixbitworlds", icon: "telegram" },
+  { label: "Follow on X", href: "https://x.com/pixbitio", icon: "x" },
+  { label: "Join Telegram", href: "https://t.me/pixbitio", icon: "telegram" },
   { label: "Email us", href: "mailto:pixbitworlds@gmail.com", icon: "mail" },
 ];
 
@@ -24,10 +24,11 @@ const features: { title: string; details: string; icon: IconName; planned?: bool
 ];
 
 const phases = [
-  ["Foundation", "Available", "The PIXBIT WORLDS site and first world concepts."],
+  ["Foundation", "Available", "The PIXBIT site and first world concepts."],
   ["Pixel Studio Pro", "Available", "A dedicated editor with local drafts, precision tools, and PNG workflows."],
   ["Profiles & Gallery", "Planned", "Creator profiles and a public gallery for community artwork."],
   ["Collaborative Worlds", "Planned", "Shared canvases and tools for building worlds together."],
+  ["Domain migration", "Planned", "Move to pixbit.io after domain registration and migration approval."],
   ["Solana Ecosystem", "Planned", "Future integration on Solana, including the planned PIXBIT token."],
 ];
 
@@ -81,8 +82,8 @@ export default function Home() {
 
         <section className="section" id="about" aria-labelledby="about-title">
           <div className="shell about-layout">
-            <div><p className="eyebrow">ABOUT PIXBIT WORLDS</p><h2 id="about-title">Small pixels.<br />Shared worlds.</h2></div>
-            <p>PIXBIT WORLDS is a digital pixel universe shaped by its creators. Start with a local drawing today. In future releases, publish your work and build larger worlds with other pixel artists.</p>
+            <div><p className="eyebrow">ABOUT PIXBIT</p><h2 id="about-title">Small pixels.<br />Shared worlds.</h2></div>
+            <p>PIXBIT is a digital pixel universe shaped by its creators. Start with a local drawing today. In future releases, publish your work and build larger worlds with other pixel artists.</p>
           </div>
         </section>
 
@@ -122,7 +123,7 @@ export default function Home() {
       <footer className="shell site-footer">
         <a className="brand" href="#top">
           <Image src={officialLogo} alt="" width={60} height={60} unoptimized />
-          <span>PIXBIT<span className="accent"> WORLDS</span></span>
+          <span>PIXBIT</span>
         </a>
         <nav aria-label="Footer navigation"><a href="#worlds">Worlds</a><Link href="/studio">Studio</Link><a href="#community">Contact</a></nav>
         <a href="#top">Back to top</a>

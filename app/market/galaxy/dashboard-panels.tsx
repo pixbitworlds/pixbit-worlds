@@ -1,14 +1,14 @@
 import Link from "next/link";
 import type { GalaxyCoin } from "./data";
-import { changeFormat, direction, priceFormat } from "./draw";
-import { tileColors, tileTone } from "../pixel-art";
+import { direction, priceFormat } from "./draw";
+import { formatChange, tileColors, tileTone } from "../pixel-art";
 import { mapHeight, mapWidth, squarify } from "../treemap";
 import market from "../market.module.css";
 import styles from "./galaxy.module.css";
 
 const capFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact" });
 const cap = (value: number | null) => value === null ? "Unavailable" : capFormat.format(value);
-const change = (value: number | null) => value === null ? "Unavailable" : changeFormat.format(value) + "%";
+const change = formatChange;
 
 type PanelProps = {
   coins: GalaxyCoin[];

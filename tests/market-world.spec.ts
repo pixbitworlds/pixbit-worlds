@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createMarketFeed, trendingUrl } from "../app/market/feed";
+import { direction } from "../app/market/galaxy/draw";
 import { marketWorld } from "../app/market/model";
-import { isLongTail, marketTiles, tileTone } from "../app/market/pixel-art";
+import { formatChange, isLongTail, marketTiles, tileTone } from "../app/market/pixel-art";
 
 const poolAddress = "11111111111111111111111111111111";
 const tokenAddress = "So11111111111111111111111111111111111111112";
@@ -32,6 +33,25 @@ test("market model normalizes pool and token metadata and rejects malformed data
 
 test("market encoding preserves price direction, unknowns and the liquidity definition", () => {
   expect([null, -1, 0, 1].map(tileTone)).toEqual(["unknown", "down", "flat", "up"]);
+  expect([null, NaN, Infinity, -Infinity].map(tileTone)).toEqual(["unknown", "unknown", "unknown", "unknown"]);
+  expect([null, NaN, Infinity, -Infinity].map(direction)).toEqual(["unknown", "unknown", "unknown", "unknown"]);
+  expect(tileTone(0)).toBe("flat");
+  expect(tileTone(-0)).toBe("flat");
+  expect(direction(0)).toBe("flat");
+  expect(direction(-0)).toBe("flat");
+  expect(formatChange(null)).toBe("Unavailable");
+  expect(formatChange(NaN)).toBe("Unavailable");
+  expect(formatChange(Infinity)).toBe("Unavailable");
+  expect(formatChange(0)).toBe("0%");
+  expect(formatChange(-0)).toBe("0%");
+  expect(formatChange(0.004)).toBe("<0.01%");
+  expect(formatChange(-0.004)).toBe(">-0.01%");
+  expect(tileTone(0.004)).toBe("up");
+  expect(direction(0.004)).toBe("up");
+  expect(tileTone(-0.004)).toBe("down");
+  expect(direction(-0.004)).toBe("down");
+  expect(formatChange(0.01)).toBe("+0.01%");
+  expect(formatChange(-0.01)).toBe("-0.01%");
   const [pool] = marketWorld(fixture, 0).pools;
   expect([null, 0, 999_999, 1_000_000].map((liquidityUsd) => isLongTail({ ...pool, liquidityUsd })))
     .toEqual([false, true, true, false]);
@@ -113,4 +133,70 @@ test("market world is reachable from home with attribution and no mobile overflo
   }
   await page.goto("/market");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("basic Studio and Studio Pro mobile portrait layouts keep controls ordered without overflow", async ({ page }) => {
+  for (const width of [360, 390, 412]) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto("/");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    const basicStage = await page.getByLabel("Pixel drawing canvas").boundingBox();
+    const basicTool = await page.getByRole("button", { name: "Pencil" }).boundingBox();
+    const basicUndo = await page.getByRole("button", { name: "Undo" }).boundingBox();
+    const basicPalette = await page.getByRole("group", { name: "Color palette" }).boundingBox();
+    expect(basicStage && basicTool && basicUndo && basicPalette).toBeTruthy();
+    expect(basicStage!.y + basicStage!.height).toBeLessThanOrEqual(basicTool!.y + 1);
+    expect(basicTool!.y + basicTool!.height).toBeLessThanOrEqual(basicUndo!.y + 1);
+    expect(basicUndo!.y + basicUndo!.height).toBeLessThanOrEqual(basicPalette!.y + 1);
+
+    await page.goto("/studio");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    const proStage = await page.getByLabel("Pixel drawing canvas").boundingBox();
+    const proTool = await page.getByRole("button", { name: "Eyedropper" }).boundingBox();
+    const proUndo = await page.getByRole("button", { name: "Undo" }).boundingBox();
+    const proPalette = await page.getByRole("group", { name: "Color palette" }).boundingBox();
+    const proPanels = await page.getByRole("group", { name: "Studio panels" }).boundingBox();
+    const proExport = await page.getByRole("button", { name: "Export PNG" }).boundingBox();
+    expect(proStage && proTool && proUndo && proPalette && proPanels && proExport).toBeTruthy();
+    expect(proTool!.height).toBeGreaterThanOrEqual(44);
+    expect(proStage!.y + proStage!.height).toBeLessThanOrEqual(proTool!.y + 1);
+    expect(proTool!.y + proTool!.height).toBeLessThanOrEqual(proUndo!.y + 1);
+    expect(proUndo!.y + proUndo!.height).toBeLessThanOrEqual(proPalette!.y + 1);
+    expect(proPalette!.y + proPalette!.height).toBeLessThanOrEqual(proPanels!.y + 1);
+    expect(proPanels!.y + proPanels!.height).toBeLessThanOrEqual(proExport!.y + 1);
+
+    await page.getByRole("button", { name: "Draw", exact: true }).click();
+    const shapes = await page.getByRole("group", { name: "Shape tools" }).boundingBox();
+    const exportAfterDraw = await page.getByRole("button", { name: "Export PNG" }).boundingBox();
+    expect(shapes && exportAfterDraw).toBeTruthy();
+    expect(shapes!.y + shapes!.height).toBeLessThanOrEqual(exportAfterDraw!.y + 1);
+  }
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/studio");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/studio");
+  const desktopExport = await page.getByRole("button", { name: "Export PNG" }).boundingBox();
+  const desktopStage = await page.getByLabel("Pixel drawing canvas").boundingBox();
+  expect(desktopExport && desktopStage).toBeTruthy();
+  expect(desktopExport!.y).toBeLessThan(desktopStage!.y);
+});
+
+test("market views and token world fit mobile and tablet viewports without overflow", async ({ page }) => {
+  for (const width of [360, 390, 412, 768]) {
+    await page.setViewportSize({ width, height: 760 });
+    for (const path of ["/market", "/market?scope=galaxy", "/market?scope=treemap", `/market/world/${tokenAddress}`]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto(`/market/world/${tokenAddress}`);
+  const copyButton = page.getByRole("button", { name: "Copy address" });
+  await copyButton.click();
+  await expect(page.getByText(/Copied|Copy unavailable/)).toBeVisible();
 });

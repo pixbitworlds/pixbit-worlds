@@ -11,7 +11,7 @@ import { LivePixelMarket } from "./live-pixel-market";
 import { loadGalaxy, loadPixelSnapshot } from "./pixel-snapshot";
 import styles from "./market.module.css";
 
-export const metadata: Metadata = { title: "Market World | PIXBIT WORLDS" };
+export const metadata: Metadata = { title: "Market World | PIXBIT" };
 const key = process.env.COINGECKO_PRO_API_KEY;
 const loadMarket = createMarketFeed(key);
 
